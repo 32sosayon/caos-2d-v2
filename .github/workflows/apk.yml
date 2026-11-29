@@ -1,0 +1,45 @@
+name: Construir APK
+on:
+  push:
+    branches: [main]
+    paths: ["www/**","icons/**","capacitor.config.json",".github/workflows/apk.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm install
+      - run: npx cap add android
+      - name: Horizontal y pantalla completa
+        run: |
+          sed -i 's|<activity|<activity android:screenOrientation="sensorLandscape"|' android/app/src/main/AndroidManifest.xml
+          sed -i 's|<style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">|&\n        <item name="android:windowFullscreen">true</item>|' android/app/src/main/res/values/styles.xml
+      - name: Iconos
+        run: |
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          cp -r icons/* android/app/src/main/res/
+      - run: npx cap sync android
+      - name: Compilar APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+      - name: Publicar version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          N=${{ github.run_number }}
+          cp android/app/build/outputs/apk/debug/app-debug.apk caos-2d-v2-$N.apk
+          gh release create apk-$N caos-2d-v2-$N.apk --title "Version $N" --notes "${{ github.event.head_commit.message }}"
+          F=apk/caos-2d-v2.apk
+          SHA=$(gh api repos/${{ github.repository }}/contents/$F --jq .sha 2>/dev/null || true)
+          base64 -w0 caos-2d-v2-$N.apk | jq -Rs --arg m "APK build $N" --arg s "$SHA" '{message:$m,content:.} + (if $s=="" then {} else {sha:$s} end)' > body.json
+          gh api -X PUT repos/${{ github.repository }}/contents/$F --input body.json
