@@ -135,7 +135,7 @@ export class Vehicle {
       const grip = this.hb ? 1.1 : S.grip * (1 + clamp(this.speed / 30, 0, 1) * .3); vl *= Math.exp(-grip * dt);
       const rate = S.tank ? S.steer : S.steer * clamp(Math.abs(vf) / 7, 0, 1) / (1 + Math.abs(vf) / S.top * .9) * (this.hb ? 1.6 : 1);
       this.h -= this.st * rate * Math.sign(vf || 1) * dt * (S.tank && Math.abs(vf) < .5 ? 1.5 : 1)
-    } else { vl *= Math.exp(-.2 * dt); this.vy -= 22 * dt }
+    } else { vl *= Math.exp(-.2 * dt); this.vy -= 22 * (G.grav || 1) * dt }
     const nfx = Math.sin(this.h), nfz = Math.cos(this.h), nrx = -Math.cos(this.h), nrz = Math.sin(this.h);
     this.vx = nfx * vf + nrx * vl; this.vz = nfz * vf + nrz * vl; this.vf = vf; this.vl = vl;
     this.x += this.vx * dt; this.z += this.vz * dt;
@@ -220,7 +220,7 @@ export const player = {
     }
     engineOff(); const sp = I.run ? 8.5 : 5; let ix = I.x, iz = I.y; const m = Math.hypot(ix, iz);
     if (m > .05) { if (m > 1) { ix /= m; iz /= m } const fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -Math.cos(camYaw), rz = Math.sin(camYaw); const dx = fx * iz + rx * ix, dz = fz * iz + rz * ix; this.x += dx * sp * pdt * (this.dive > 0 ? 1.8 : 1); this.z += dz * sp * pdt * (this.dive > 0 ? 1.8 : 1); const th = Math.atan2(dx, dz); this.h += angDiff(th, this.h) * Math.min(1, pdt * 14); this.moving = true } else this.moving = false;
-    if (I.jump && this.y <= 0 && !this.dive) { this.vy = 7.5; sfx('ok', .3) } this.vy -= 22 * pdt; this.y += this.vy * pdt; if (this.y < 0) { this.y = 0; this.vy = 0 }
+    if (I.jump && this.y <= 0 && !this.dive) { this.vy = 7.5 * (G.grav < 1 ? 1.5 : 1); sfx('ok', .3) } this.vy -= 22 * (G.grav || 1) * pdt; this.y += this.vy * pdt; if (this.y < 0) { this.y = 0; this.vy = 0 }
     if (this.dive > 0) { this.dive -= dt; }
     const h = pushOut(this.x, this.z, .5); if (h) { this.x += h.dx; this.z += h.dz }
     const mg = this.model.g; mg.position.set(this.x, this.y, this.z); mg.rotation.y = this.h; mg.rotation.x = this.dive > 0 ? -1.2 : 0; animHuman(this.model, this.t, this.moving ? (I.run ? 1.1 : .7) : 0, this.aimT > 0); this.aimT -= dt
@@ -257,7 +257,7 @@ export class Ped {
   step(dt) {
     this.t += dt; if (this.bub) { this.bub.d -= dt; if (this.bub.d <= 0) this.bub = null }
     if (this.dead) { this.rem -= dt; this.y = Math.max(0, this.y + this.vy * dt); this.vy -= 20 * dt; if (this.y <= 0) { this.y = 0; this.vy = 0; this.vx *= .85; this.vz *= .85 } this.x += this.vx * dt; this.z += this.vz * dt; this.mesh.position.set(this.x, this.y + .2, this.z); if (this.rem < 0) this.remove = true; return }
-    if (this.state === 'rag') { this.rag -= dt; this.y += this.vy * dt; this.vy -= 22 * dt; if (this.y <= 0) { this.y = 0; this.vy = 0; this.vx *= .88; this.vz *= .88 } this.x += this.vx * dt; this.z += this.vz * dt; this.mesh.rotation.x = -1.4; if (this.rag <= 0) { this.state = 'flee'; this.mesh.rotation.x = 0; this.th = { x: this.x + rand(-9, 9), z: this.z + rand(-9, 9) } } const h = pushOut(this.x, this.z, .45); if (h) { this.x += h.dx; this.z += h.dz } this.sync(); return }
+    if (this.state === 'rag') { this.rag -= dt; this.y += this.vy * dt; this.vy -= 22 * (G.grav || 1) * dt; if (this.y <= 0) { this.y = 0; this.vy = 0; this.vx *= .88; this.vz *= .88 } this.x += this.vx * dt; this.z += this.vz * dt; this.mesh.rotation.x = -1.4; if (this.rag <= 0) { this.state = 'flee'; this.mesh.rotation.x = 0; this.th = { x: this.x + rand(-9, 9), z: this.z + rand(-9, 9) } } const h = pushOut(this.x, this.z, .45); if (h) { this.x += h.dx; this.z += h.dz } this.sync(); return }
     this.fear = Math.max(0, this.fear - dt * .12); const pl = G.player, dp = Math.hypot(pl.x - this.x, pl.z - this.z); let sp = 1.7, tx = this.tg ? this.tg.x : this.x, tz = this.tg ? this.tg.z : this.z, moving = true;
     if (this.state === 'talk') { moving = false; this.talk -= dt; this.h += angDiff(Math.atan2(pl.x - this.x, pl.z - this.z), this.h) * .1; if (this.talk <= 0) this.state = 'walk' }
     else if (this.hostile && (G.hooks.hostileOn && G.hooks.hostileOn()) && dp < 55 && !pl.dead) {

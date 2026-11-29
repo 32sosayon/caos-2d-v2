@@ -1,5 +1,6 @@
 import { THREE, G, P, RW, SAVE, save, THEMES, MODES, rand, ri, clamp, lerp, pick, col, auInit, sfx, engineOff, radio } from './core.js';
-import { initWorld, applyTheme, updateChunks, buildingAtPoint, nearBuildings, pushOut, W } from './world.js';
+import { initWorld, applyTheme, updateChunks, buildingAtPoint, nearBuildings, pushOut, W, initRust, RUST } from './world.js';
+import { initEvents, updateEvents, EV, EVENTS, startEvent } from './events.js';
 import { initActors, updateFx, stepActors, despawnFar, disposeAll, player, Vehicle, VT, Ped, Proj, Boss, Pickup, FX, explode, nearestNode } from './actors.js';
 
 const $ = id => document.getElementById(id);
@@ -67,7 +68,7 @@ function toggleRadio() { ST.radio = !ST.radio; radio(ST.radio); toast(ST.radio ?
 function callCar() {
   if (ST.myCar && !ST.myCar.dead && ST.myCar !== player.veh) { ST.myCar.dead = true; ST.myCar.silent = true; ST.myCar.mesh.visible = false }
   const f = CAM.fwd(); let x = player.x + f.x * 12, z = player.z + f.z * 12; const h = pushOut(x, z, 3); if (h) { x += h.dx * 2; z += h.dz * 2 }
-  const v = new Vehicle(SAVE.car, x, z, Math.atan2(-f.x, -f.z) + Math.PI, null, null); v.h = Math.atan2(f.x, f.z); ST.myCar = v; FX.puff(x, 1, z, 12, 'blue', 4); sfx('ok'); toast('🚗 ' + VT[SAVE.car].n, 1)
+  const v = new Vehicle(SAVE.car, x, z, Math.atan2(-f.x, -f.z) + Math.PI, null, null); v.h = Math.atan2(f.x, f.z); ST.myCar = v; sfx('ok'); toast('🚗 ' + VT[SAVE.car].n, 1)
 }
 const _v3 = new THREE.Vector3(), _ray = new THREE.Raycaster();
 function aimDir() {
@@ -95,7 +96,7 @@ function updateCam(dt) {
   const v = player.veh, tx = player.x, tz = player.z, ty = (v ? v.y + 1.2 : player.y + 1.5); const spd = v ? v.speed : 0, sr = v ? clamp(spd / v.S.top, 0, 1.5) : 0; const m = ST.camMode;
   let head = v ? v.h : CAM.yaw; if (v) { const vh = spd > 6 ? Math.atan2(v.vx, v.vz) : v.h; let dd = vh - v.h; while (dd > Math.PI) dd -= 6.283; while (dd < -Math.PI) dd += 6.283; head = v.h + dd * .55; if (v.vf < -3) head = v.h + Math.PI }
   if (CAM.free > 0) CAM.free -= dt; if (v) { if (CAM.free <= 0) { let d = head - CAM.yaw; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283; CAM.yaw += d * Math.min(1, dt * (3 + sr * 2)) } }
-  let fov = 62 + sr * 20 + (v && v.nit ? 12 : 0) + (ST.btOn ? -10 : 0);
+  let fov = 62 + sr * 20 + (v && v.nit ? 12 : 0) + (ST.btOn ? -10 : 0) + (G.fovAdd || 0);
   if (m === 0 || m === 1) {
     const far = m === 1, dist = far ? 24 : (v ? 8.5 + sr * 1.5 : 5.5), pit = far ? .75 : (v ? .26 : CAM.pitch), side = !v && !far ? 1.1 : 0; let dd = dist; const f = { x: Math.sin(CAM.yaw), z: Math.cos(CAM.yaw) }, r = { x: -f.z * -1, z: f.x * -1 };
     for (let i = 0; i < 8; i++) { const cp = Math.cos(pit); const px = tx - f.x * dd * cp + (-Math.cos(CAM.yaw)) * side * -1, py = ty + Math.sin(pit) * dd + .5, pz = tz - f.z * dd * cp + Math.sin(CAM.yaw) * side * -1; if (!camBlocked(px, py, pz)) { CAM.tp = [px, py, pz]; break } dd *= .8; CAM.tp = [tx, ty + 2 + (8 - i), tz] }
@@ -165,14 +166,14 @@ let tab = 'play';
 function openMenu(t) { ST.paused = true; $('menu').style.display = 'flex'; showTab(t || 'play'); engineOff() }
 function closeMenu() { $('menu').style.display = 'none'; ST.paused = false; last = performance.now(); auInit() }
 function showTab(t) {
-  tab = t; const tabs = [['play', '▶ JUGAR'], ['shop', '🛒 TIENDA'], ['mods', '🧟 MODS'], ['set', '⚙ AJUSTES'], ['help', '❓ AYUDA']]; $('tabs').innerHTML = ''; for (const [k, l] of tabs) { const b = document.createElement('button'); b.className = 'btn' + (k === t ? ' on' : ''); b.textContent = l; b.onclick = () => showTab(k); $('tabs').appendChild(b) }
+  tab = t; const tabs = [['play', '▶'], ['shop', '🛒'], ['mods', '🧟'], ['set', '⚙']]; $('tabs').innerHTML = ''; for (const [k, l] of tabs) { const b = document.createElement('button'); b.className = 'btn' + (k === t ? ' on' : ''); b.textContent = l; b.onclick = () => showTab(k); $('tabs').appendChild(b) }
   const B = $('body'); B.innerHTML = ''; const h = (s, tag = 'h2') => { const e = document.createElement(tag); e.textContent = s; B.appendChild(e) };
   const grid = () => { const g = document.createElement('div'); g.className = 'grid'; B.appendChild(g); return g }; const card = (g, title, desc, on, fn) => { const c = document.createElement('div'); c.className = 'card' + (on ? ' on' : ''); c.innerHTML = `<b>${title}</b><small>${desc}</small>`; c.onclick = fn; g.appendChild(c) };
   const money = document.createElement('div'); money.style.cssText = 'color:#7dff7d;font:bold 18px Arial;margin:6px 0'; money.textContent = '💵 $' + SAVE.money.toLocaleString(); B.appendChild(money);
   if (t === 'play') {
-    h('1) Elige el mundo (versión del juego)'); let g = grid(); for (const [k, v] of Object.entries(THEMES)) card(g, v.emoji + ' ' + v.name, v.desc, SAVE.theme === k, () => { SAVE.theme = k; showTab('play') });
-    h('2) Elige la forma de jugar'); g = grid(); for (const [k, v] of Object.entries(MODES)) card(g, v.name, v.desc, ST.mode === k, () => { ST.mode = SAVE.mode = k; showTab('play') });
-    h('3) Otras versiones'); g = grid(); card(g, '🕹 Clásico 2D isométrico', 'La primera animación en 2D (pantalla completa).', false, () => { location.href = 'classic.html' });
+    const go0 = document.createElement('button'); go0.id = 'go'; go0.className = 'btn'; go0.textContent = '▶ JUGAR'; go0.onclick = () => startGame(); B.appendChild(go0); let g = grid(); for (const [k, v] of Object.entries(THEMES)) card(g, v.emoji + ' ' + v.name.split(' · ')[0], '', SAVE.theme === k, () => { SAVE.theme = k; showTab('play') });
+    g = grid(); for (const [k, v] of Object.entries(MODES)) card(g, v.name, '', ST.mode === k, () => { ST.mode = SAVE.mode = k; showTab('play') });
+    g = grid(); card(g, '🕹 Clásico 2D', '', false, () => { location.href = 'classic.html' });
     const go = document.createElement('button'); go.id = 'go'; go.className = 'btn'; go.textContent = ST.started ? '▶ APLICAR Y CONTINUAR' : '▶ JUGAR'; go.onclick = () => startGame(); B.appendChild(go)
   } else if (t === 'shop') {
     h('Coches'); let g = grid(); for (const [k, v] of Object.entries(VT)) { if (!v.price && k !== 'sport') continue; const own = SAVE.cars.includes(k); card(g, v.n + (own ? ' ✓' : ' · $' + v.price), `Vel ${v.top * 3.6 | 0} km/h · Resistencia ${v.hp}`, SAVE.car === k, () => { if (own) { SAVE.car = k; save(); showTab('shop'); toast('Coche elegido (tecla C)', 1) } else if (SAVE.money >= v.price) { SAVE.money -= v.price; SAVE.cars.push(k); SAVE.car = k; save(); sfx('cash'); showTab('shop') } else toast('Falta dinero', 1) }) }
@@ -185,6 +186,7 @@ function showTab(t) {
     sp('☠ Wither', 'Jefe volador que destruye edificios (+$2500)', 400, () => { const [x, z] = ahead(30); new Boss('wither', x, z); toast('¡WITHER INVOCADO!') }); sp('🐉 Ender Dragon', 'Jefe que escupe fuego morado (+$2500)', 900, () => { const [x, z] = ahead(30); new Boss('dragon', x, z); toast('¡ENDER DRAGON!') });
     sp('💚 5 Creepers', 'Corren hacia ti y explotan', 150, () => { for (let i = 0; i < 5; i++) { const [x, z] = ahead(30); new Boss('creeper', x + rand(-8, 8), z + rand(-8, 8)) } toast('¡CREEPERS!') }); sp('☄ Meteoros', 'Lluvia de fuego', 300, () => { for (let i = 0; i < 8; i++)setTimeout(() => meteor(), i * 400); toast('¡METEOROS!') });
     sp('💣 5 TNT', 'Cae del cielo cerca', 100, () => { for (let i = 0; i < 5; i++) { const [x, z] = ahead(20); new Proj({ type: 'tnt', team: 'p', x: x + rand(-8, 8), y: 40, z: z + rand(-8, 8), vx: 0, vy: 0, vz: 0, grav: 20, life: 6, r: 14, pow: 100 }) } })
+    const g2 = grid(); h('Sucesos'); for (const [k, n] of Object.entries(EVENTS)) card(g2, n, '', false, () => { closeMenu(); startEvent(k) })
   } else if (t === 'set') {
     h('Gráficos'); let g = grid(); ['Bajo (rápido)', 'Medio', 'Alto'].forEach((n, i) => card(g, n, 'Distancia de dibujado ' + (2 + i) + ' bloques', SAVE.quality === i, () => { SAVE.quality = i; W.R = 2 + i; resize(); showTab('set') }));
     h('IA de los NPC'); g = grid(); card(g, SAVE.ai ? 'IA en línea: ACTIVADA' : 'IA en línea: apagada', 'Usa una API de texto gratuita (Pollinations). Solo envía el texto del diálogo del NPC. Si no hay internet usa respuestas locales.', SAVE.ai, () => { SAVE.ai = SAVE.ai ? 0 : 1; showTab('set') });
@@ -205,7 +207,7 @@ function startGame() {
 function spawnRing(minD, maxD, fn) { for (let i = 0; i < 12; i++) { const a = rand(0, 6.28), d = rand(minD, maxD), x = player.x + Math.cos(a) * d, z = player.z + Math.sin(a) * d; if (fn(x, z)) return true } return false }
 function director(dt) {
   const T = G.theme, q = [.6, 1, 1.3][SAVE.quality]; ST.spawnT -= dt; if (ST.spawnT > 0) return; ST.spawnT = .25;
-  const mult = ST.mode === 'race' ? 1.7 : 1, tgtV = Math.round(9 * T.traffic * mult * q), tgtP = Math.round(20 * T.peds * q); let nv = 0, np = 0, nc = 0, ng = 0; for (const v of G.vehicles) { if (!v.dead && v.ai) { nv++; if (v.ai.mode === 'cop') nc++ } } for (const p of G.peds) { np++; if (p.hostile) ng++ }
+  const mult = ST.mode === 'race' ? 1.7 : 1, tgtV = Math.round(6 * T.traffic * mult * q), tgtP = Math.round(14 * T.peds * q); let nv = 0, np = 0, nc = 0, ng = 0; for (const v of G.vehicles) { if (!v.dead && v.ai) { nv++; if (v.ai.mode === 'cop') nc++ } } for (const p of G.peds) { np++; if (p.hostile) ng++ }
   if (nv - nc < tgtV) spawnRing(70, 140, (x, z) => { const cx = Math.floor(x / P), cz = Math.floor(z / P), ax = Math.random() < .5 ? 'x' : 'z', dir = Math.random() < .5 ? 1 : -1, c = RW / 2; let px, pz, h; if (ax === 'z') { px = cx * P + c - dir * RW / 4; pz = cz * P + rand(RW + 3, P - 3); h = dir > 0 ? 0 : Math.PI } else { px = cx * P + rand(RW + 3, P - 3); pz = cz * P + c + dir * RW / 4; h = dir > 0 ? Math.PI / 2 : -Math.PI / 2 } if (G.vehicles.some(v => !v.dead && Math.hypot(v.x - px, v.z - pz) < 9)) return false; const type = pick(['sedan', 'sedan', 'sedan', 'van', 'muscle', 'sport', 'truck']); new Vehicle(type, px, pz, h, type === 'sedan' || type === 'van' ? pick(['#c0392b', '#2980b9', '#27ae60', '#f1c40f', '#8e44ad', '#ecf0f1', '#34495e', '#e67e22']) : null, { mode: 'traffic', axis: ax, dir, next: null }); return true });
   if (np < tgtP) spawnRing(25, 110, (x, z) => { const n = nearestNode(x, z), px = n.cx * P + (n.ix ? P - 1.3 : RW + 1.3), pz = n.cz * P + (n.iz ? P - 1.3 : RW + 1.3); if (!G.chunks.has(n.cx + ',' + n.cz)) return false; new Ped(px, pz, false); return true });
   const stars = Math.min(5, Math.floor(G.heat / 25)); if (stars > 0 && nc < stars * 2) spawnRing(60, 110, (x, z) => { const cx = Math.floor(x / P), cz = Math.floor(z / P); const px = cx * P + RW / 2 - 3.5, pz = cz * P + rand(RW + 3, P - 3); new Vehicle('police', px, pz, 0, null, { mode: 'cop' }); return true });
@@ -218,9 +220,9 @@ const mini = $('mini').firstElementChild.getContext('2d'); const bubs = []; for 
 const sv = new THREE.Vector3();
 function hud(dt) {
   $('money').textContent = '$' + SAVE.money.toLocaleString(); const st = Math.min(5, Math.floor(G.heat / 25)); $('stars').innerHTML = [0, 1, 2, 3, 4].map(i => `<span style="color:${i < st ? (Math.floor(G.t * 4) % 2 ? '#ffd23f' : '#ff8a00') : 'rgba(255,255,255,.25)'}">★</span>`).join('');
-  $('hp').firstChild.style.width = clamp(player.hp, 0, 100) + '%'; $('ar').firstChild.style.width = clamp(player.armor, 0, 100) + '%'; $('bt').firstChild.style.width = player.bt + '%'; $('wep').textContent = (player.veh && player.veh.S.tank ? 'Cañón del tanque' : WN[player.weapon]) + ' · ' + THEMES[SAVE.theme].name;
+  $('hp').firstChild.style.width = clamp(player.hp, 0, 100) + '%'; $('ar').style.display = player.armor > 0 ? 'block' : 'none'; $('bt').style.display = (ST.btOn || player.bt < 100) ? 'block' : 'none'; $('ar').firstChild.style.width = clamp(player.armor, 0, 100) + '%'; $('bt').firstChild.style.width = player.bt + '%'; $('wep').textContent = (player.veh && player.veh.S.tank ? 'Cañón del tanque' : WN[player.weapon]) + ' · ' + THEMES[SAVE.theme].name;
   const v = player.veh; $('speed').innerHTML = v ? Math.round(v.speed * 3.6) + '<small> km/h</small>' : ''; $('nit').style.display = v ? 'block' : 'none'; if (v) $('nit').firstChild.style.width = clamp(v.nitE / (100 + (SAVE.nitro - 1) * 40) * 100, 0, 100) + '%';
-  const ms = $('mission'); const mt = missionText(); ms.style.display = mt ? 'block' : 'none'; ms.textContent = mt;
+  const ms = $('mission'); const mt = missionText() || EV.hud; ms.style.display = mt ? 'block' : 'none'; ms.textContent = mt;
   const bs = G.bosses.filter(b => !b.dead && b.kind !== 'creeper'); $('bosses').innerHTML = bs.map(b => `<div>${b.nm}</div><div class="bar"><i style="width:${Math.max(0, b.hp / b.max * 100)}%"></i></div>`).join('');
   $('feed').innerHTML = ST.feed.map(f => `<div>${f.t}</div>`).join(''); for (const f of ST.feed) f.d -= dt; ST.feed = ST.feed.filter(f => f.d > 0);
   $('cross').style.display = (!player.veh && ST.camMode < 3) || (ST.camMode === 2) ? 'block' : 'none'; if (ST.toastT > 0) { ST.toastT -= dt; if (ST.toastT <= 0) $('toast').style.opacity = 0 }
@@ -252,9 +254,10 @@ function update(raw) {
   const v = player.veh; if (v && Math.abs(v.vl) > 4 && v.speed > 14 && v.y < .1) { ST.drift += Math.abs(v.vl) * raw * 3.5; ST.driftT = 0 } else if (ST.drift > 0) { ST.driftT += raw; if (ST.driftT > .9) { const pay = Math.floor(ST.drift * 1.2); if (pay >= 25) G.hooks.addMoney(pay, 'DERRAPE +$' + pay); ST.drift = 0 } }
   let b = null, bd = 4.5; for (const p of G.peds) if (!p.dead && !p.hostile) { const d = Math.hypot(p.x - player.x, p.z - player.z); if (d < bd) { bd = d; b = p } } ST.nearPed = player.veh ? null : b;
   for (const p of G.peds) if (!p.dead && Math.random() < raw * .02 && p.state === 'walk' && !p.bub && Math.hypot(p.x - player.x, p.z - player.z) < 14) { if (p.mem.length && Math.random() < .5) p.say(p.mem[p.mem.length - 1].replace('el jugador me ', 'Ese tipo me ').replace('vi ', 'Vi ')) }
-  updateCam(raw); if (frameN % 3 === 0) hud(raw * 3); if (frameN % 120 === 0) save(); frameN++
+  updateEvents(raw, ST.started && !ST.mission && ST.mode !== 'maxpain'); updateCam(raw); if (frameN % 3 === 0) hud(raw * 3); if (frameN % 120 === 0) save(); frameN++
 }
 function frame(now) { const raw = Math.min(.05, (now - last) / 1000); last = now; if (!ST.paused) update(raw); else if (ST.talkPed) { updateCam(raw) } renderer.render(scene, cam); requestAnimationFrame(frame) }
-if (!touchDev) $('menu').querySelector('h1').insertAdjacentHTML('afterend', ''); W.R = 2 + SAVE.quality; resize(); applyTheme(SAVE.theme); applyCamEnv(); showTab('play'); player.weapon = 'pistol'; requestAnimationFrame(frame);
-window.__caos = { G, ST, player, startGame, CAM, SAVE, setCam: m => { ST.camMode = m; applyCamEnv() }, Boss, Vehicle, Ped, explode, update };
-if(location.hash.startsWith('#auto')){const q=new URLSearchParams(location.hash.slice(6));if(q.get('theme'))SAVE.theme=q.get('theme');if(q.get('mode'))SAVE.mode=q.get('mode');startGame();if(q.get('cam'))window.__caos.setCam(+q.get('cam'));if(q.get('k'))addEventListener('load',()=>0);setTimeout(()=>{dispatchEvent(new KeyboardEvent('keydown',{key:'w'}))},300)}
+W.R = 2 + SAVE.quality; resize(); applyTheme(SAVE.theme); applyCamEnv(); player.weapon = 'pistol'; initEvents({ fwd: () => CAM.fwd(), say: (s, d) => toast(s, d || 2.2), money: n => G.hooks.addMoney(n, ''), canvas: cv, overlay: $('psy') });
+window.__caos = { G, ST, player, startGame, CAM, SAVE, EV, startEvent, RUST, setCam: m => { ST.camMode = m; applyCamEnv() }, Boss, Vehicle, Ped, explode, update };
+requestAnimationFrame(frame);
+(async () => { await initRust(); const q = new URLSearchParams(location.hash.replace(/^#auto&?/, '')); if (q.get('theme')) SAVE.theme = q.get('theme'); if (q.get('mode')) SAVE.mode = q.get('mode'); ST.mode = SAVE.mode; startGame(); if (q.get('cam')) window.__caos.setCam(+q.get('cam')); if (q.get('ev')) startEvent(q.get('ev')); if (location.hash.startsWith('#auto')) setTimeout(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'w' })), 300) })();

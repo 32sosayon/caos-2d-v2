@@ -89,7 +89,35 @@ function tree(S, kind, x, z, r) {
 
 /* ---------- chunks ---------- */
 const ckey = (cx, cz) => cx + ',' + cz;
-export function genChunk(cx, cz) {
+function makeBuilding(ch, id, lx, lz, w, d, h, color, neon) {
+  if (G.destroyed.has(id)) { addRubble(ch, lx, lz, w, d); return }
+  const hf = G.dmg.get(id) || 1, hp0 = 40 + h * 3;
+  const m = new THREE.Mesh(buildingGeo(w, h, d, color), W.matB); m.scale.y = Math.max(.12, hf); m.position.set(lx, h * m.scale.y / 2, lz);
+  if (neon) { const gm = new THREE.Mesh(new THREE.BoxGeometry(w + .4, .6, d + .4), new THREE.MeshBasicMaterial({ color: pick(['#ff2fd0', '#2fe0ff', '#ffe14a', '#7dff7d']) })); gm.position.y = h / 2 - .5; m.add(gm) }
+  if (h > 35) { const an = new THREE.Mesh(new THREE.BoxGeometry(.3, 6, .3), new THREE.MeshBasicMaterial({ color: '#888' })); an.position.y = h / 2 + 3; m.add(an); const tip = new THREE.Mesh(new THREE.BoxGeometry(.6, .6, .6), new THREE.MeshBasicMaterial({ color: '#ff2020' })); tip.position.y = h / 2 + 6; m.add(tip) }
+  ch.group.add(m); ch.b.push({ id, mesh: m, x: lx, z: lz, hw: w / 2, hd: d / 2, h0: h, hf, hp: hp0 * hf, hp0, color, ch })
+}
+/* ---------- núcleo en Rust (WebAssembly) ---------- */
+export const RUST = { ok: false, ex: null };
+export async function initRust() {
+  try { const r = await fetch('core.wasm'); if (!r.ok) return; const { instance } = await WebAssembly.instantiate(await r.arrayBuffer(), {}); RUST.ex = instance.exports; RUST.ok = typeof RUST.ex.gen_chunk === 'function' } catch (e) { RUST.ok = false }
+}
+function rustParams() {
+  const T = G.theme, p = new Float32Array(RUST.ex.memory.buffer, RUST.ex.params_ptr(), 64); const put = (i, hex) => { const c = col(hex); p[i] = c.r; p[i + 1] = c.g; p[i + 2] = c.b };
+  put(0, T.ground); put(3, T.road); put(6, T.walk); put(9, T.line); p[12] = T.hMin; p[13] = T.hMax; p[14] = T.wMin; p[15] = T.wMax; p[16] = T.bP; p[17] = { palm: 0, cactus: 1, voxel: 2, bare: 3 }[T.tree] ?? 2; p[18] = T.treeP; p[19] = T.neon; p[20] = Math.min(8, T.pal.length); T.pal.slice(0, 8).forEach((c, i) => put(24 + i * 3, c))
+}
+export const rustReady = () => RUST.ok;
+function genChunkRust(cx, cz) {
+  const ex = RUST.ex, key = ckey(cx, cz); rustParams(); ex.gen_chunk(cx, cz, SAVE.seed >>> 0);
+  const mem = ex.memory.buffer, F = (ptr, n) => new Float32Array(mem, ptr, n).slice(), grp = new THREE.Group(), ch = { key, cx, cz, group: grp, b: [], meshes: [], rubble: [] };
+  const mk = (pre, mat) => { const n = ex[pre + '_pos_len'](); if (!n) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(F(ex[pre + '_pos_ptr'](), n), 3)); g.setAttribute('normal', new THREE.BufferAttribute(F(ex[pre + '_nor_ptr'](), n), 3)); g.setAttribute('color', new THREE.BufferAttribute(F(ex[pre + '_col_ptr'](), n), 3)); const il = ex[pre + '_idx_len'](); g.setIndex(new THREE.BufferAttribute(new Uint32Array(mem, ex[pre + '_idx_ptr'](), il).slice(), 1)); const m = new THREE.Mesh(g, mat); grp.add(m); ch.meshes.push(m) };
+  mk('a', W.matS); mk('g', W.matG);
+  const bl = ex.bld_len(), bf = F(ex.bld_ptr(), bl);
+  for (let i = 0; i < bl; i += 10) makeBuilding(ch, cx + ',' + cz + ',' + bf[i + 8], bf[i], bf[i + 1], bf[i + 2], bf[i + 3], bf[i + 4], new THREE.Color(bf[i + 5], bf[i + 6], bf[i + 7]), bf[i + 9] > 0);
+  W.scene.add(grp); G.chunks.set(key, ch); return ch
+}
+export function genChunk(cx, cz) { return RUST.ok ? genChunkRust(cx, cz) : genChunkJS(cx, cz) }
+function genChunkJS(cx, cz) {
   const T = G.theme, key = ckey(cx, cz), r = rng((hash(cx, cz, SAVE.seed) * 4294967296) | 0);
   const S = new Builder(), Gl = new Builder(), ox = cx * P, oz = cz * P;
   const grp = new THREE.Group(), ch = { key, cx, cz, group: grp, b: [], meshes: [], rubble: [] };
@@ -105,12 +133,7 @@ export function genChunk(cx, cz) {
   for (const [lx, lz, mw, li] of lots) {
     const id = cx + ',' + cz + ',' + li; if (r() > T.bP) { if (r() < .6) { S.box(lx, .22, lz, 17, .06, 17, '#4a9a42'); tree(S, T.tree === 'cactus' ? 'voxel' : T.tree, lx - 3, lz - 3, r); tree(S, T.tree === 'cactus' ? 'voxel' : T.tree, lx + 4, lz + 3, r) } continue }
     const w = Math.min(mw, T.wMin + r() * (T.wMax - T.wMin)), d = Math.min(mw, T.wMin + r() * (T.wMax - T.wMin)), h = T.hMin + r() * r() * (T.hMax - T.hMin), color = pick(T.pal);
-    if (G.destroyed.has(id)) { addRubble(ch, lx, lz, w, d); continue }
-    const hf = G.dmg.get(id) || 1, hp0 = 40 + h * 3;
-    const m = new THREE.Mesh(buildingGeo(w, h, d, color), W.matB); m.scale.y = Math.max(.12, hf); m.position.set(lx, h * m.scale.y / 2, lz);
-    if (T.neon > 0 && r() < T.neon) { const gm = new THREE.Mesh(new THREE.BoxGeometry(w + .4, .6, d + .4), new THREE.MeshBasicMaterial({ color: pick(['#ff2fd0', '#2fe0ff', '#ffe14a', '#7dff7d']) })); gm.position.y = h / 2 - .5; m.add(gm) }
-    if (h > 35) { const an = new THREE.Mesh(new THREE.BoxGeometry(.3, 6, .3), new THREE.MeshBasicMaterial({ color: '#888' })); an.position.y = h / 2 + 3; m.add(an); const tip = new THREE.Mesh(new THREE.BoxGeometry(.6, .6, .6), new THREE.MeshBasicMaterial({ color: '#ff2020' })); tip.position.y = h / 2 + 6; m.add(tip) }
-    grp.add(m); ch.b.push({ id, mesh: m, x: lx, z: lz, hw: w / 2, hd: d / 2, h0: h, hf, hp: hp0 * hf, hp0, color, ch })
+    makeBuilding(ch, id, lx, lz, w, d, h, color, T.neon > 0 && r() < T.neon)
   }
   const ex = ox + RW + 1.6, ex1 = ox + P - 1.6, ez = oz + RW + 1.6, ez1 = oz + P - 1.6;
   for (let t = 0; t < 4; t++) { const a = ex + 4 + r() * (P - RW - 8); if (r() < T.treeP) tree(S, T.tree, a, ez, r); if (r() < T.treeP) tree(S, T.tree, ex1, ez + 4 + r() * (P - RW - 8), r); if (r() < T.treeP * .5) tree(S, T.tree, a, ez1, r) }

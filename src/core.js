@@ -9,7 +9,7 @@ export const pick = a => a[Math.floor(Math.random() * a.length)];
 export function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
 export const hash = (x, z, s = 0) => { let h = (x * 374761393 + z * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 };
 const cc = {};
-export const col = s => cc[s] || (cc[s] = new THREE.Color(s));
+export const col = s => typeof s === 'string' ? (cc[s] || (cc[s] = new THREE.Color(s))) : s;
 
 export const G = { hooks: {}, vehicles: [], peds: [], bosses: [], projs: [], pickups: [], destroyed: new Set(), dmg: new Map(), chunks: new Map(), heat: 0, shake: 0, timeScale: 1, theme: null, t: 0, player: null };
 
@@ -31,6 +31,7 @@ export const MODES = {
 const def = { money: 500, cars: ['sport'], car: 'sport', nitro: 1, armor: 0, weapons: { pistol: 1, rocket: 0, mini: 0 }, theme: 'gta6', mode: 'free', quality: 2, seed: 1337, ai: 1, vol: .6, stats: { destroyed: 0, earned: 0 } };
 let stored = {}; try { stored = JSON.parse(localStorage.getItem('caos3d') || '{}') } catch (e) { }
 export const SAVE = Object.assign(def, stored);
+if (SAVE.v !== 3) { SAVE.v = 3; SAVE.theme = 'mc'; SAVE.mode = 'free' }
 export const save = () => { try { localStorage.setItem('caos3d', JSON.stringify(SAVE)) } catch (e) { } };
 
 /* ---------- audio ---------- */

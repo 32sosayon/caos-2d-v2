@@ -47,6 +47,10 @@ body.bt #fx{opacity:1}body.bt canvas#c{filter:grayscale(.65) contrast(1.15) sepi
 #knob{position:absolute;left:45px;top:45px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.5)}
 .tb{position:absolute;width:62px;height:62px;border-radius:50%;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.5);color:#fff;font:bold 12px Arial;display:flex;align-items:center;justify-content:center;text-align:center;pointer-events:auto;line-height:1.1}
 .tb.s{width:44px;height:44px;font-size:10px}.tb.on{background:rgba(255,79,163,.7)}
+#psy{position:fixed;inset:0;pointer-events:none;opacity:0;mix-blend-mode:overlay;background:conic-gradient(from 0deg,#ff0080,#ff8c00,#ffe600,#00ff90,#00b3ff,#8000ff,#ff0080);animation:spin 9s linear infinite;z-index:2}
+@keyframes spin{to{filter:hue-rotate(360deg)}}
+#wep,#camname{display:none}#money{font-size:24px}#stars{top:40px;font-size:18px}#bars{top:68px;width:120px}.bar{height:6px}#mini{width:100px;height:100px;opacity:.8}#feed{font-size:12px;opacity:.8;top:120px}#toast{font-size:30px}#mission{font-size:13px;padding:3px 10px;top:6px}#speed{font-size:36px;bottom:70px}
+#menu h1{display:none}#go{display:block;width:100%}.card b{font-size:15px}.grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
 </style></head>
 <body>
 <canvas id="c"></canvas><div id="fx"></div><div id="hurt"></div>
@@ -60,6 +64,6 @@ body.bt #fx{opacity:1}body.bt canvas#c{filter:grayscale(.65) contrast(1.15) sepi
 <div id="wasted">WASTED</div>
 <div id="talk"><h3 id="tn"></h3><p id="tt"></p><div id="tb"></div></div>
 <div id="touch"><div id="joy"><div id="knob"></div></div></div>
-<div id="menu"><h1>CAOS <span>3D</span> · GTA VI × MINECRAFT</h1><div id="tabs"></div><div id="body"></div></div>
+<div id="psy"></div><div id="menu" style="display:none"><h1>CAOS <span>3D</span> · GTA VI × MINECRAFT</h1><div id="tabs"></div><div id="body"></div></div>
 <script src="game.js"></script>
 </body></html>

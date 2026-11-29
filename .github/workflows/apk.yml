@@ -2,7 +2,7 @@ name: Construir APK
 on:
   push:
     branches: [main]
-    paths: ["www/**","icons/**","capacitor.config.json",".github/workflows/apk.yml"]
+    paths: ["www/**","rust/**","icons/**","capacitor.config.json",".github/workflows/apk.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -18,6 +18,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: Compilar nucleo Rust (WASM)
+        continue-on-error: true
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build --release --target wasm32-unknown-unknown --manifest-path rust/Cargo.toml 2>&1 | tee rust-build.log
+          cp rust/target/wasm32-unknown-unknown/release/caoscore.wasm www/core.wasm
       - run: npm install
       - run: npx cap add android
       - name: Horizontal y pantalla completa
@@ -38,7 +44,8 @@ jobs:
         run: |
           N=${{ github.run_number }}
           cp android/app/build/outputs/apk/debug/app-debug.apk caos-2d-v2-$N.apk
-          gh release create apk-$N caos-2d-v2-$N.apk --title "Version $N" --notes "${{ github.event.head_commit.message }}"
+          EXTRA=""; [ -f www/core.wasm ] && EXTRA="www/core.wasm"; [ -f rust-build.log ] && EXTRA="$EXTRA rust-build.log"
+          gh release create apk-$N caos-2d-v2-$N.apk $EXTRA --title "Version $N" --notes "${{ github.event.head_commit.message }}"
           F=apk/caos-2d-v2.apk
           SHA=$(gh api repos/${{ github.repository }}/contents/$F --jq .sha 2>/dev/null || true)
           base64 -w0 caos-2d-v2-$N.apk | jq -Rs --arg m "APK build $N" --arg s "$SHA" '{message:$m,content:.} + (if $s=="" then {} else {sha:$s} end)' > body.json
