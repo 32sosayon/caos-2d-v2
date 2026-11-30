@@ -139,3 +139,20 @@ export function promptText() {
   if (nearWater()) return 'E: pescar';
   return '';
 }
+
+/* ---------- modo "fallos controlados" (efectos originales, uno cada 14-22 s) ---------- */
+const GLITCHES = [
+  { n: 'coches rebotando', run: () => { for (const v of G.vehicles) if (!v.dead && !v.driver && Math.random() < .5) v.vy = 9 } },
+  { n: 'tiempo lento', run: () => { SYS.slowT = 4 } },
+  { n: 'gravedad rara', run: () => { G.grav = .35; SYS.gravT = 6 } },
+  { n: 'colores rotos', run: () => { SYS.colorT = 5 } },
+  { n: 'temblor', run: () => { G.shake = Math.min(2, G.shake + 1.2) } }
+];
+export function updateGlitch(dt, on) {
+  SYS.slowT = Math.max(0, (SYS.slowT || 0) - dt);
+  if (SYS.gravT > 0) { SYS.gravT -= dt; if (SYS.gravT <= 0) G.grav = 1 }
+  if (SYS.colorT > 0) { SYS.colorT -= dt; document.body.style.filter = SYS.colorT > 0 ? `hue-rotate(${(G.t * 90) % 360}deg) saturate(2)` : '' }
+  if (!on) return;
+  SYS.next = (SYS.next ?? 10) - dt;
+  if (SYS.next <= 0) { SYS.next = rand(14, 22); const g = GLITCHES[Math.floor(Math.random() * GLITCHES.length)]; g.run(); SYS.toast('⚠ FALLO: ' + g.n, 2) }
+}

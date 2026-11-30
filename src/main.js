@@ -1,7 +1,7 @@
 import { THREE, G, P, RW, SAVE, save, THEMES, MODES, rand, ri, clamp, lerp, pick, col, auInit, sfx, engineOff, radio } from './core.js';
 import { initWorld, applyTheme, updateChunks, buildingAtPoint, nearBuildings, pushOut, W, initRust, RUST } from './world.js';
 import { initEvents, updateEvents, EV, EVENTS, startEvent } from './events.js';
-import { initSystems, dayNight, updateRob, updateFish, updatePet, spawnPet, nearTarget, nearRes, nearWater, harvest, startRob, startFish, promptText, clockText, SYS, RECIPES, craft, INV_NAMES } from './systems.js';
+import { updateGlitch, initSystems, dayNight, updateRob, updateFish, updatePet, spawnPet, nearTarget, nearRes, nearWater, harvest, startRob, startFish, promptText, clockText, SYS, RECIPES, craft, INV_NAMES } from './systems.js';
 import { initActors, updateFx, stepActors, despawnFar, disposeAll, player, Vehicle, VT, Ped, Proj, Boss, Pickup, FX, explode, nearestNode } from './actors.js';
 
 const $ = id => document.getElementById(id);
@@ -46,7 +46,7 @@ addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) drag =
 if (touchDev) {
   $('touch').style.display = 'block'; const joy = $('joy'), knob = $('knob'); let jid = null;
   const jm = e => { const r = joy.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = (e.clientX - cx) / 55, dy = (e.clientY - cy) / 55; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m } T.jx = dx; T.jy = -dy; knob.style.left = 45 + dx * 45 + 'px'; knob.style.top = 45 + dy * 45 + 'px' };
-  joy.addEventListener('pointerdown', e => { jid = e.pointerId; joy.setPointerCapture(e.pointerId); jm(e); auInit(); e.stopPropagation() }); joy.addEventListener('pointermove', e => { if (e.pointerId === jid) jm(e) }); const je = e => { if (e.pointerId === jid) { jid = null; T.jx = T.jy = 0; knob.style.left = knob.style.top = '45px' } }; joy.addEventListener('pointerup', je); joy.addEventListener('pointercancel', je);
+  joy.addEventListener('pointerdown', e => { jid = e.pointerId; try { joy.setPointerCapture(e.pointerId) } catch (_) { } jm(e); auInit(); e.stopPropagation() }); joy.addEventListener('pointermove', e => { if (e.pointerId === jid) jm(e) }); const je = e => { if (e.pointerId === jid) { jid = null; T.jx = T.jy = 0; knob.style.left = knob.style.top = '45px' } }; joy.addEventListener('pointerup', je); joy.addEventListener('pointercancel', je);
   const mk = (id, txt, x, y, s, hold, fn) => { const b = document.createElement('div'); b.className = 'tb' + (s ? ' s' : ''); b.textContent = txt; b.style.cssText = `right:${x}px;bottom:${y}px`; if (s === 2) { b.style.cssText = `right:${x}px;top:${y}px` } $('touch').appendChild(b); b.addEventListener('pointerdown', e => { e.stopPropagation(); auInit(); b.classList.add('on'); if (hold) T.btn[id] = 1; else fn() }); const up = () => { b.classList.remove('on'); if (hold) T.btn[id] = 0 }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up) };
   mk('fire', '🔫\nFUEGO', 20, 150, 0, 1); mk('nit', '🔥\nNITRO', 94, 100, 0, 1); mk('hb', '🛑\nFRENO', 20, 80, 0, 1); mk('jump', '⤒\nSALTO', 20, 20, 0, 1); mk('act', '🚪\nACCIÓN', 94, 24, 0, 0, () => { const p = ST.nearPed; if (!player.veh && p && !nearCar()) talk(); else act() });
   mk('cam', '📷', 10, 16, 2, 0, nextCam); mk('bt', '⏱', 62, 16, 2, 0, toggleBT); mk('menu', '☰', 114, 16, 2, 0, () => openMenu('play')); mk('wp', '🔫', 166, 16, 2, 0, nextWeapon); mk('ms', '📍', 218, 16, 2, 0, () => startMission()); mk('tnt', '💣', 270, 16, 2, 0, throwTNT); mk('car', '🚗', 322, 16, 2, 0, callCar);
@@ -258,12 +258,12 @@ function update(raw) {
   G.t += raw; readInput(); const I = G.input;
   if (ST.wasted > 0) { ST.wasted -= raw; if (ST.wasted <= 0) { $('wasted').style.display = 'none'; const pl = player; SAVE.money = Math.round(SAVE.money * .9); pl.dead = false; pl.hp = 100; pl.armor = SAVE.armor; if (pl.veh) pl.exit(); pl.x = icen(pl.x) + 6; pl.z = icen(pl.z) + 6; G.heat = 0; for (const v of G.vehicles) if (v.ai && v.ai.mode === 'cop') v.ai.mode = 'traffic' } }
   if (ST.btOn) { player.bt -= 16 * raw; if (player.bt <= 0) { player.bt = 0; ST.btOn = false } } else player.bt = Math.min(100, player.bt + 3 * raw); document.body.classList.toggle('bt', ST.btOn);
-  const target = ST.btOn ? .2 : 1; G.timeScale += (target - G.timeScale) * Math.min(1, raw * 6); const dt = raw * G.timeScale, pdt = raw * (ST.btOn ? .55 : 1);
+  const target = (ST.btOn ? .2 : 1) * (SYS.slowT > 0 ? .4 : 1); G.timeScale += (target - G.timeScale) * Math.min(1, raw * 6); const dt = raw * G.timeScale, pdt = raw * (ST.btOn ? .55 : 1);
   player.update(raw, pdt, I, CAM.yaw); if (I.fire && !ST.paused) shoot();
   stepActors(dt, pdt); updateFx(dt);
   G.heat = clamp(G.heat - (G.heat > 0 ? 2.2 : 0) * dt, 0, 130);
   updateChunks(player.x, player.z, frameN < 3 ? 6 : 1); if (frameN % 60 === 0) despawnFar(player.x, player.z, 200);
-  director(raw); updateMission(raw); updateRob(raw); updateFish(raw); updatePet(raw); dayNight(raw);
+  director(raw); updateMission(raw); updateRob(raw); updateFish(raw); updatePet(raw); dayNight(raw); updateGlitch(raw, ST.mode === 'glitch' && ST.started && !ST.paused);
   // dinero por derrape
   const v = player.veh; if (v && Math.abs(v.vl) > 4 && v.speed > 14 && v.y < .1) { ST.drift += Math.abs(v.vl) * raw * 3.5; ST.driftT = 0 } else if (ST.drift > 0) { ST.driftT += raw; if (ST.driftT > .9) { const pay = Math.floor(ST.drift * 1.2); if (pay >= 25) G.hooks.addMoney(pay, 'DERRAPE +$' + pay); ST.drift = 0 } }
   let b = null, bd = 4.5; for (const p of G.peds) if (!p.dead && !p.hostile) { const d = Math.hypot(p.x - player.x, p.z - player.z); if (d < bd) { bd = d; b = p } } ST.nearPed = player.veh ? null : b;
