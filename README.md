@@ -19,3 +19,8 @@ APK: Releases o `apk/caos-2d-v2.apk`. Versión clásica 2D: `www/classic.html`.
 ## Compilar
 - Web: `npm run build` (esbuild -> `www/game.js`) y servir `www/`.
 - APK: `.\build-apk.ps1` (JDK 17, Android SDK y keystore propia; la keystore NO está en el repo).
+
+
+## Distrito 98
+
+98.3 FM en la vista 3D abre el clásico isométrico. Las calles continúan al cruzar el antiguo borde. Turno de radio abre el juego de reparto.

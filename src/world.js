@@ -94,6 +94,11 @@ const BANKN = 'Banco Central', STORES = ['Tienda 24h', 'Minimarket', 'Licorería
 function sh(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h }
 function makeBuilding(ch, id, lx, lz, w, d, h, color, neon) {
   if (G.destroyed.has(id)) { addRubble(ch, lx, lz, w, d); return }
+  const parcel = typeof ATLAS === 'undefined' ? null : ATLAS[[ch.cx,ch.cz]];
+  if (parcel) {
+    h = Math.max(4, parcel.lots[0][2] * 1.8);
+    neon = parcel.area === 'vegas' || neon;
+  }
   const hf = G.dmg.get(id) || 1, hp0 = 40 + h * 3;
   const m = new THREE.Mesh(buildingGeo(w, h, d, color), W.matB); m.scale.y = Math.max(.12, hf); m.position.set(lx, h * m.scale.y / 2, lz);
   if (neon) { const gm = new THREE.Mesh(new THREE.BoxGeometry(w + .4, .6, d + .4), new THREE.MeshBasicMaterial({ color: pick(['#ff2fd0', '#2fe0ff', '#ffe14a', '#7dff7d']) })); gm.position.y = h / 2 - .5; m.add(gm) }
