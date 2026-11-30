@@ -67,7 +67,7 @@ export function initWorld(scene) {
 }
 export function applyTheme(key) {
   const T = THEMES_get(key); G.theme = T; SAVE.theme = key; const sc = W.scene;
-  sc.fog = new THREE.FogExp2(col(T.fog), T.fogD); W.hemi.color.set(T.hemi[0]); W.hemi.groundColor.set(T.hemi[1]); W.hemi.intensity = T.hemiI;
+  sc.fog = new THREE.FogExp2(col(T.fog).clone(), T.fogD); W.hemi.color.set(T.hemi[0]); W.hemi.groundColor.set(T.hemi[1]); W.hemi.intensity = T.hemiI;
   W.sun.color.set(T.sun); W.sun.intensity = T.sunI; W.sun.position.set(...T.sunDir.map(v => v * 200));
   const pa = W.sky.geometry.attributes.position, ca = W.sky.geometry.attributes.color, c0 = col(T.sky[0]), c1 = col(T.sky[1]), c2 = col(T.sky[2]), tmp = new THREE.Color();
   for (let i = 0; i < pa.count; i++) { const y = pa.getY(i) / 1500; if (y > 0) tmp.copy(c1).lerp(c0, Math.pow(y, .6)); else tmp.copy(c1).lerp(c2, Math.min(1, -y * 4 + .3)); ca.setXYZ(i, tmp.r, tmp.g, tmp.b) } ca.needsUpdate = true;
@@ -90,13 +90,17 @@ function tree(S, kind, x, z, r) {
 
 /* ---------- chunks ---------- */
 const ckey = (cx, cz) => cx + ',' + cz;
+const BANKN = 'Banco Central', STORES = ['Tienda 24h', 'Minimarket', 'Licorería', 'Tienda de armas', 'Gasolinera'];
+function sh(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h }
 function makeBuilding(ch, id, lx, lz, w, d, h, color, neon) {
   if (G.destroyed.has(id)) { addRubble(ch, lx, lz, w, d); return }
   const hf = G.dmg.get(id) || 1, hp0 = 40 + h * 3;
   const m = new THREE.Mesh(buildingGeo(w, h, d, color), W.matB); m.scale.y = Math.max(.12, hf); m.position.set(lx, h * m.scale.y / 2, lz);
   if (neon) { const gm = new THREE.Mesh(new THREE.BoxGeometry(w + .4, .6, d + .4), new THREE.MeshBasicMaterial({ color: pick(['#ff2fd0', '#2fe0ff', '#ffe14a', '#7dff7d']) })); gm.position.y = h / 2 - .5; m.add(gm) }
   if (h > 35) { const an = new THREE.Mesh(new THREE.BoxGeometry(.3, 6, .3), new THREE.MeshBasicMaterial({ color: '#888' })); an.position.y = h / 2 + 3; m.add(an); const tip = new THREE.Mesh(new THREE.BoxGeometry(.6, .6, .6), new THREE.MeshBasicMaterial({ color: '#ff2020' })); tip.position.y = h / 2 + 6; m.add(tip) }
-  ch.group.add(m); ch.b.push({ id, mesh: m, x: lx, z: lz, hw: w / 2, hd: d / 2, h0: h, hf, hp: hp0 * hf, hp0, color, ch })
+  const e = { id, mesh: m, x: lx, z: lz, hw: w / 2, hd: d / 2, h0: h, hf, hp: hp0 * hf, hp0, color, ch }; const hs = sh(id);
+  if (h > 45 && hs % 6 === 0) { e.kind = 'bank'; e.name = BANKN } else if (h < 30 && w > 9 && hs % 5 === 0) { e.kind = 'store'; e.name = STORES[hs % STORES.length] }
+  ch.group.add(m); ch.b.push(e)
 }
 /* ---------- planificador Rust (WebAssembly) + texturas CC0 ---------- */
 export const RUST = { ok: false, ex: null };
@@ -121,7 +125,7 @@ function genChunkPlan(cx, cz) {
   const ex = RUST.ex, key = ckey(cx, cz); ex.plan_chunk(cx, cz);
   const n = ex.out_len(), A = new Float32Array(ex.memory.buffer, ex.out_ptr(), n).slice();
   const kind = A[0], roads = A[1], ground = A[2], T = G.theme, ox = cx * P, oz = cz * P, r = rng((hash(cx, cz, SAVE.seed) * 4294967296) | 0);
-  const S = new Builder(), Gl = new Builder(), grp = new THREE.Group(), ch = { key, cx, cz, kind, group: grp, b: [], meshes: [], rubble: [] };
+  const S = new Builder(), Gl = new Builder(), grp = new THREE.Group(), ch = { key, cx, cz, kind, group: grp, b: [], meshes: [], rubble: [], props: [] };
   if (kind === 0 || kind === 10) grp.add(new THREE.Mesh(planeAt(ox, oz, P, -.6, 1), wmat()));
   else grp.add(new THREE.Mesh(planeAt(ox, oz, P, .01, 4), gmat(ground)));
   if (roads & 1) S.box(ox + P / 2, .03, oz + RW / 2, P, .06, RW, T.road);
@@ -138,11 +142,11 @@ function genChunkPlan(cx, cz) {
       const b = ch.b[ch.b.length - 1];
       if (b && b.id === uid) { const roof = new THREE.Mesh(new THREE.BoxGeometry(ww * .92, .9, dd * .92), new THREE.MeshLambertMaterial({ color: '#7a3b2e' })); roof.position.y = b.h0 / 2 + .45; b.mesh.add(roof) }
     }
-    else if (t === 3) tree(S, T.tree, x, z, r);
+    else if (t === 3) { tree(S, T.tree, x, z, r); ch.props.push({ t: 'tree', x, z, cd: 0 }) }
     else if (t === 4) { S.box(x, 3.2, z, .22, 6.4, .22, '#555555'); Gl.box(x, 6.5, z, .9, .3, .9, '#fff4b8') }
-    else if (t === 5) makeBuilding(ch, key + ',m' + i, x, z, w, d, h, v > .5 ? '#e9eef5' : '#7a7e84', false);
+    else if (t === 5) { makeBuilding(ch, key + ',m' + i, x, z, w, d, h, v > .5 ? '#e9eef5' : '#7a7e84', false); ch.props.push({ t: 'rock', x, z, cd: 0 }) }
     else if (t === 6) { S.box(x, 1.1, z, .12, 2.2, .12, '#eeeeee'); S.box(x, 2.3, z, 2.6, .25, 2.6, T.pal[Math.floor(v) % T.pal.length]) }
-    else if (t === 9) S.box(x, h / 2, z, w, h, d, '#b5a48a');
+    else if (t === 9) { S.box(x, h / 2, z, w, h, d, '#b5a48a'); ch.props.push({ t: 'rock', x, z, cd: 0 }) }
     else if (t === 10) S.box(x, .3, z, .25, .25, .25, ['#ff5fa2', '#ffd23f', '#ffffff', '#b58cff'][Math.floor(v) % 4]);
     else if (t === 11) S.box(x, .14, z, w, .1, d, v > .5 ? '#e8c24a' : '#7fb04a');
     else if (t === 12) S.box(x, .13, z, w, .05, d, '#3a3a40');

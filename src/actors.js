@@ -202,7 +202,7 @@ export class Vehicle {
 export const player = {
   x: 7, z: 7, y: 0, vy: 0, h: 0, hp: 100, armor: SAVE.armor, veh: null, model: null, t: 0, moving: false, dead: false, rad: .5, hgt: 1.9, kind: 'player', bt: 100, btOn: false, dive: 0, fireCd: 0, weapon: 'pistol', aimT: 0, kills: 0,
   init() { this.model = makeHuman({ pants: '#16161c', shirt: '#111118', skin: '#e0a98a', hair: '#22d3ee', hero: 1 }); A.scene.add(this.model.g); G.player = this },
-  hurt(d) { if (this.dead) return; if (this.armor > 0) { this.armor = Math.max(0, this.armor - d * .6); d *= .4 } this.hp -= d; G.hooks.hurt && G.hooks.hurt(d); if (this.hp <= 0) { this.dead = true; G.hooks.wasted && G.hooks.wasted() } },
+  hurt(d) { if (this.dead) return; d *= .6; this.lastHit = G.t; if (this.armor > 0) { this.armor = Math.max(0, this.armor - d * .6); d *= .4 } this.hp -= d; G.hooks.hurt && G.hooks.hurt(d); if (this.hp <= 0) { this.dead = true; G.hooks.wasted && G.hooks.wasted() } },
   enter(v) {
     if (v.ai) { const dx = v.x - this.x; if (G.hooks.carjack) G.hooks.carjack(v) } v.ai = null; v.driver = 'player'; this.veh = v; this.model.g.visible = false; if (v.type === 'police') G.heat += 10; sfx('ok')
   },
@@ -210,7 +210,7 @@ export const player = {
     const v = this.veh; if (!v) return; const rx = -Math.cos(v.h), rz = Math.sin(v.h); this.x = v.x + rx * (v.S.w * .5 + 1.2); this.z = v.z + rz * (v.S.w * .5 + 1.2); const h = pushOut(this.x, this.z, .5); if (h) { this.x += h.dx; this.z += h.dz }
     this.y = 0; v.driver = null; this.veh = null; this.model.g.visible = true; v.th = 0
   },
-  update(dt, pdt, I, camYaw) {
+  update(dt, pdt, I, camYaw) { if (!this.dead && G.t - (this.lastHit || 0) > 6 && this.hp < 100) this.hp = Math.min(100, this.hp + 4 * dt);
     if (this.dead) return; this.t += pdt; this.fireCd -= dt;
     if (this.veh) {
       const v = this.veh; this.x = v.x; this.z = v.z; v.th = I.y; v.st = I.x; v.hb = I.hb ? 1 : 0;
@@ -218,11 +218,12 @@ export const player = {
       if (I.nit && v.nitE > 2 && v.speed > 3) { v.nit = 1; v.nitE -= 32 * pdt } else { v.nit = 0; v.nitE = Math.min(mx, v.nitE + 7 * pdt) }
       this.h = v.h; engineSnd(Math.min(1.6, v.speed / v.S.top), Math.max(0, v.th)); return
     }
-    engineOff(); const sp = I.run ? 8.5 : 5; let ix = I.x, iz = I.y; const m = Math.hypot(ix, iz);
+    this.px0 = this.x; this.pz0 = this.z; engineOff(); const sp = I.run ? 8.5 : 5; let ix = I.x, iz = I.y; const m = Math.hypot(ix, iz);
     if (m > .05) { if (m > 1) { ix /= m; iz /= m } const fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -Math.cos(camYaw), rz = Math.sin(camYaw); const dx = fx * iz + rx * ix, dz = fz * iz + rz * ix; this.x += dx * sp * pdt * (this.dive > 0 ? 1.8 : 1); this.z += dz * sp * pdt * (this.dive > 0 ? 1.8 : 1); const th = Math.atan2(dx, dz); this.h += angDiff(th, this.h) * Math.min(1, pdt * 14); this.moving = true } else this.moving = false;
     if (I.jump && this.y <= 0 && !this.dive) { this.vy = 7.5 * (G.grav < 1 ? 1.5 : 1); sfx('ok', .3) } this.vy -= 22 * (G.grav || 1) * pdt; this.y += this.vy * pdt; if (this.y < 0) { this.y = 0; this.vy = 0 }
     if (this.dive > 0) { this.dive -= dt; }
     const h = pushOut(this.x, this.z, .5); if (h) { this.x += h.dx; this.z += h.dz }
+    const wc = chunkAt(this.x, this.z); if (wc && wc.kind === 0 && !this.veh) { this.x = this.px0; this.z = this.pz0 }
     const mg = this.model.g; mg.position.set(this.x, this.y, this.z); mg.rotation.y = this.h; mg.rotation.x = this.dive > 0 ? -1.2 : 0; animHuman(this.model, this.t, this.moving ? (I.run ? 1.1 : .7) : 0, this.aimT > 0); this.aimT -= dt
   }
 };

@@ -1,6 +1,7 @@
 import { THREE, G, P, RW, SAVE, save, THEMES, MODES, rand, ri, clamp, lerp, pick, col, auInit, sfx, engineOff, radio } from './core.js';
 import { initWorld, applyTheme, updateChunks, buildingAtPoint, nearBuildings, pushOut, W, initRust, RUST } from './world.js';
 import { initEvents, updateEvents, EV, EVENTS, startEvent } from './events.js';
+import { initSystems, dayNight, updateRob, updateFish, updatePet, spawnPet, nearTarget, nearRes, nearWater, harvest, startRob, startFish, promptText, clockText, SYS, RECIPES, craft, INV_NAMES } from './systems.js';
 import { initActors, updateFx, stepActors, despawnFar, disposeAll, player, Vehicle, VT, Ped, Proj, Boss, Pickup, FX, explode, nearestNode } from './actors.js';
 
 const $ = id => document.getElementById(id);
@@ -26,7 +27,7 @@ G.hooks.copDown = () => { G.heat += 10 };
 G.hooks.bossDown = b => { G.hooks.addMoney(2500, b.nm + ' derrotado +$2500'); for (let i = 0; i < 8; i++)new Pickup(b.x + rand(-8, 8), b.z + rand(-8, 8), ri(100, 300)); toast(b.nm.toUpperCase() + ' DERROTADO') };
 G.hooks.hurt = d => { const h = $('hurt'); h.style.opacity = Math.min(1, d / 25 + .3); setTimeout(() => h.style.opacity = 0, 200) };
 G.hooks.wasted = () => { ST.wasted = 3.5; $('wasted').style.display = 'flex'; $('wasted').textContent = 'WASTED'; if (ST.mission) failMission('Has muerto') };
-G.hooks.hostileOn = () => ST.mode === 'maxpain' || G.heat > 20;
+G.hooks.hostileOn = () => ST.mode === 'maxpain' || G.heat > 35;
 G.hooks.carjack = v => { G.heat += 12; const p = new Ped(v.x + 2, v.z, false); p.scare(v.x, v.z); p.say('¡Mi coche!', 3); p.remember('el jugador me robó el coche') };
 G.hooks.shootAt = (x, y, z, team, dmg, tx, tz) => { const pl = player; tx = tx ?? pl.x; tz = tz ?? pl.z; const ty = pl.veh ? 1.2 : 1.1 + pl.y; let dx = tx - x, dy = ty - y, dz = tz - z; const d = Math.hypot(dx, dy, dz) || 1; dx /= d; dy /= d; dz /= d; const s = .045; dx += rand(-s, s); dy += rand(-s, s); dz += rand(-s, s); new Proj({ type: 'bullet', team, x, y, z, vx: dx * 60, vy: dy * 60, vz: dz * 60, life: 1.5, dmg }); sfx('shot', clamp(1 - d / 90, 0, .6)) };
 
@@ -36,7 +37,7 @@ const keyMap = { arrowup: 'w', arrowdown: 's', arrowleft: 'a', arrowright: 'd' }
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return; let k = e.key.toLowerCase(); k = keyMap[k] || k; if (e.code === 'Space') { K.space = 1; e.preventDefault() } if (K[k]) return; K[k] = 1; auInit();
   if (ST.paused) { if (k === 'escape' && ST.started) closeMenu(); return }
-  const m = { f: act, e: talk, q: toggleBT, v: nextCam, g: throwTNT, x: nextWeapon, c: callCar, m: () => startMission(), b: () => openMenu('shop'), r: toggleRadio, escape: () => openMenu('play'), h: () => sfx('horn') }[k]; if (m) m(); if (k === 'enter' || k === 'j') K.fire = 1
+  const m = { f: act, e: act, q: toggleBT, v: nextCam, g: throwTNT, x: nextWeapon, c: callCar, m: () => startMission(), b: () => openMenu('shop'), r: toggleRadio, escape: () => openMenu('play'), h: () => sfx('horn') }[k]; if (m) m(); if (k === 'enter' || k === 'j') K.fire = 1
 });
 addEventListener('keyup', e => { let k = e.key.toLowerCase(); k = keyMap[k] || k; K[k] = 0; if (e.code === 'Space') K.space = 0; if (k === 'enter' || k === 'j') K.fire = 0 });
 let drag = null; cv.addEventListener('pointerdown', e => { auInit(); if (ST.paused) return; if (e.button === 0 && !touchDev) K.fire = 1; if (e.button === 2 || touchDev) drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; else drag = { x: e.clientX, y: e.clientY, id: e.pointerId, left: 1 } });
@@ -58,7 +59,7 @@ function readInput() {
 
 /* ---------- acciones ---------- */
 const nearCar = () => { let b = null, bd = 5; for (const v of G.vehicles) { if (v.dead || v.S.tank && false) continue; const d = Math.hypot(v.x - player.x, v.z - player.z); if (d < bd) { bd = d; b = v } } return b };
-function act() { if (player.dead) return; if (player.veh) { player.exit(); return } const v = nearCar(); if (v) player.enter(v); else talk() }
+function act() { if (player.dead) return; if (player.veh) { player.exit(); return } const v = nearCar(); if (v) { player.enter(v); return } if (ST.nearPed) { talk(); return } const b = nearTarget(); if (b && startRob(b)) return; const r = nearRes(); if (r) { harvest(r); return } if (nearWater()) { startFish(); return } talk() }
 function toggleBT() { if (ST.btOn) { ST.btOn = false; return } if (player.bt < 20) { toast('SIN ENERGÍA'); return } ST.btOn = true; sfx('bt'); if (!player.veh) { player.dive = .7; player.vy = 5.5 } toast('TIEMPO BALA', 1) }
 function nextCam() { ST.camMode = (ST.camMode + 1) % ST.camNames.length; CAM.free = 0; $('camname').textContent = '📷 ' + ST.camNames[ST.camMode]; toast(ST.camNames[ST.camMode], .9); applyCamEnv() }
 const WEAPONS = ['pistol', 'mini', 'rocket']; const WN = { pistol: 'Pistola', mini: 'Minigun', rocket: 'Lanzacohetes' };
@@ -90,7 +91,7 @@ function shoot() {
 
 /* ---------- cámara ---------- */
 const CAM = { yaw: 0, pitch: .3, free: 0, pos: new THREE.Vector3(0, 20, -20), look: new THREE.Vector3(), fov: 65, cine: { t: 0, off: new THREE.Vector3(20, 8, 20) }, yawS: 0, fwd() { return { x: Math.sin(this.yaw), z: Math.cos(this.yaw) } } };
-function applyCamEnv() { const two = ST.camMode === 3 || ST.camMode === 4 || ST.camMode === 6; cam = two ? ocam : pcam; W.sky.visible = !two; scene.fog = two ? null : new THREE.FogExp2(col(G.theme.fog), G.theme.fogD); scene.background = two ? col(G.theme.fog) : null; orthoH = ST.camMode === 6 ? 24 : ST.camMode === 4 ? 34 : 42; setOrtho() }
+function applyCamEnv() { const two = ST.camMode === 3 || ST.camMode === 4 || ST.camMode === 6; cam = two ? ocam : pcam; W.sky.visible = !two; scene.fog = two ? null : new THREE.FogExp2(col(G.theme.fog).clone(), G.theme.fogD); scene.background = two ? col(G.theme.fog) : null; orthoH = ST.camMode === 6 ? 24 : ST.camMode === 4 ? 34 : 42; setOrtho() }
 function camBlocked(x, y, z) { let r = false; nearBuildings(x, z, 2, b => { if (Math.abs(x - b.x) < b.hw + .6 && Math.abs(z - b.z) < b.hd + .6 && y < b.h0 * b.hf + .5) r = true }); return r }
 function updateCam(dt) {
   const v = player.veh, tx = player.x, tz = player.z, ty = (v ? v.y + 1.2 : player.y + 1.5); const spd = v ? v.speed : 0, sr = v ? clamp(spd / v.S.top, 0, 1.5) : 0; const m = ST.camMode;
@@ -166,7 +167,7 @@ let tab = 'play';
 function openMenu(t) { ST.paused = true; $('menu').style.display = 'flex'; showTab(t || 'play'); engineOff() }
 function closeMenu() { $('menu').style.display = 'none'; ST.paused = false; last = performance.now(); auInit() }
 function showTab(t) {
-  tab = t; const tabs = [['play', '▶'], ['shop', '🛒'], ['mods', '🧟'], ['set', '⚙']]; $('tabs').innerHTML = ''; for (const [k, l] of tabs) { const b = document.createElement('button'); b.className = 'btn' + (k === t ? ' on' : ''); b.textContent = l; b.onclick = () => showTab(k); $('tabs').appendChild(b) }
+  tab = t; const tabs = [['play', '▶'], ['shop', '🛒'], ['mods', '🧟'], ['craft', '🔨'], ['set', '⚙']]; $('tabs').innerHTML = ''; for (const [k, l] of tabs) { const b = document.createElement('button'); b.className = 'btn' + (k === t ? ' on' : ''); b.textContent = l; b.onclick = () => showTab(k); $('tabs').appendChild(b) }
   const B = $('body'); B.innerHTML = ''; const h = (s, tag = 'h2') => { const e = document.createElement(tag); e.textContent = s; B.appendChild(e) };
   const grid = () => { const g = document.createElement('div'); g.className = 'grid'; B.appendChild(g); return g }; const card = (g, title, desc, on, fn) => { const c = document.createElement('div'); c.className = 'card' + (on ? ' on' : ''); c.innerHTML = `<b>${title}</b><small>${desc}</small>`; c.onclick = fn; g.appendChild(c) };
   const money = document.createElement('div'); money.style.cssText = 'color:#7dff7d;font:bold 18px Arial;margin:6px 0'; money.textContent = '💵 $' + SAVE.money.toLocaleString(); B.appendChild(money);
@@ -177,6 +178,7 @@ function showTab(t) {
     const go = document.createElement('button'); go.id = 'go'; go.className = 'btn'; go.textContent = ST.started ? '▶ APLICAR Y CONTINUAR' : '▶ JUGAR'; go.onclick = () => startGame(); B.appendChild(go)
   } else if (t === 'shop') {
     h('Coches'); let g = grid(); for (const [k, v] of Object.entries(VT)) { if (!v.price && k !== 'sport') continue; const own = SAVE.cars.includes(k); card(g, v.n + (own ? ' ✓' : ' · $' + v.price), `Vel ${v.top * 3.6 | 0} km/h · Resistencia ${v.hp}`, SAVE.car === k, () => { if (own) { SAVE.car = k; save(); showTab('shop'); toast('Coche elegido (tecla C)', 1) } else if (SAVE.money >= v.price) { SAVE.money -= v.price; SAVE.cars.push(k); SAVE.car = k; save(); sfx('cash'); showTab('shop') } else toast('Falta dinero', 1) }) }
+    g = grid(); card(g, '🐶 Perro · $300', SYS.pet ? 'Ya lo tienes: te sigue' : 'Te sigue y te ayuda', !!SYS.pet, () => { if (SYS.pet) { toast('Ya tienes perro', 1); return } if (SAVE.money < 300) { toast('Falta dinero', 1); return } SAVE.money -= 300; spawnPet(); save(); showTab('shop') });
     h('Mejoras'); g = grid(); const up = (name, desc, price, ok, fn) => card(g, name + ' · $' + price, desc, false, () => { if (!ok()) return; if (SAVE.money < price) { toast('Falta dinero', 1); return } SAVE.money -= price; fn(); save(); sfx('cash'); showTab('shop') });
     up('Nitro nivel ' + (SAVE.nitro + 1), 'Más depósito de nitro', SAVE.nitro * 800, () => SAVE.nitro < 3, () => SAVE.nitro++); up('Chaleco +50', 'Armadura (máx 100)', 600, () => SAVE.armor < 100, () => { SAVE.armor = Math.min(100, SAVE.armor + 50); player.armor = SAVE.armor });
     up('Curarse', 'Vida al 100%', 100, () => true, () => player.hp = 100); up('Minigun' + (SAVE.weapons.mini ? ' ✓' : ''), 'Arma automática', 5000, () => !SAVE.weapons.mini, () => SAVE.weapons.mini = 1); up('Lanzacohetes' + (SAVE.weapons.rocket ? ' ✓' : ''), 'Destruye edificios', 3000, () => !SAVE.weapons.rocket, () => SAVE.weapons.rocket = 1)
@@ -187,6 +189,10 @@ function showTab(t) {
     sp('💚 5 Creepers', 'Corren hacia ti y explotan', 150, () => { for (let i = 0; i < 5; i++) { const [x, z] = ahead(30); new Boss('creeper', x + rand(-8, 8), z + rand(-8, 8)) } toast('¡CREEPERS!') }); sp('☄ Meteoros', 'Lluvia de fuego', 300, () => { for (let i = 0; i < 8; i++)setTimeout(() => meteor(), i * 400); toast('¡METEOROS!') });
     sp('💣 5 TNT', 'Cae del cielo cerca', 100, () => { for (let i = 0; i < 5; i++) { const [x, z] = ahead(20); new Proj({ type: 'tnt', team: 'p', x: x + rand(-8, 8), y: 40, z: z + rand(-8, 8), vx: 0, vy: 0, vz: 0, grav: 20, life: 6, r: 14, pow: 100 }) } })
     const g2 = grid(); h('Sucesos'); for (const [k, n] of Object.entries(EVENTS)) card(g2, n, '', false, () => { closeMenu(); startEvent(k) })
+  } else if (t === 'craft') {
+    h('Tu inventario'); const d0 = document.createElement('div'); d0.style.cssText = 'font:16px Arial'; d0.textContent = Object.entries(SAVE.inv).map(([k, v]) => (INV_NAMES[k] || '') + ' ' + k + ': ' + v).join('   '); B.appendChild(d0);
+    h('Crafteo'); const g3 = grid(); RECIPES.forEach((r, i) => card(g3, r.n, r.d + ' · ' + Object.entries(r.c).map(([k, v]) => v + ' ' + k).join(', '), false, () => { if (craft(i)) showTab('craft') }));
+    h('Cómo recoger'); const d1 = document.createElement('div'); d1.style.cssText = 'font:14px Arial;color:#ccc'; d1.textContent = 'Acércate a un árbol o una roca y pulsa E. Pesca junto al agua con E. Atraca una tienda (💰) o el banco (🏦) con E.'; B.appendChild(d1);
   } else if (t === 'set') {
     h('Gráficos'); let g = grid(); ['Bajo (rápido)', 'Medio', 'Alto'].forEach((n, i) => card(g, n, 'Distancia de dibujado ' + (2 + i) + ' bloques', SAVE.quality === i, () => { SAVE.quality = i; W.R = 2 + i; resize(); showTab('set') }));
     h('IA de los NPC'); g = grid(); card(g, SAVE.ai ? 'IA en línea: ACTIVADA' : 'IA en línea: apagada', 'Usa una API de texto gratuita (Pollinations). Solo envía el texto del diálogo del NPC. Si no hay internet usa respuestas locales.', SAVE.ai, () => { SAVE.ai = SAVE.ai ? 0 : 1; showTab('set') });
@@ -218,7 +224,7 @@ function director(dt) {
   const mult = ST.mode === 'race' ? 1.7 : 1, tgtV = Math.round(6 * T.traffic * mult * q), tgtP = Math.round(14 * T.peds * q); let nv = 0, np = 0, nc = 0, ng = 0; for (const v of G.vehicles) { if (!v.dead && v.ai) { nv++; if (v.ai.mode === 'cop') nc++ } } for (const p of G.peds) { np++; if (p.hostile) ng++ }
   if (nv - nc < tgtV) spawnRing(70, 140, (x, z) => { const cx = Math.floor(x / P), cz = Math.floor(z / P), cc = G.chunks.get(cx + ',' + cz), ax = Math.random() < .5 ? 'x' : 'z', dir = Math.random() < .5 ? 1 : -1, c = RW / 2; if (!cc || cc.kind === 0 || cc.kind === 7) return false; let px, pz, h; if (ax === 'z') { px = cx * P + c - dir * RW / 4; pz = cz * P + rand(RW + 3, P - 3); h = dir > 0 ? 0 : Math.PI } else { px = cx * P + rand(RW + 3, P - 3); pz = cz * P + c + dir * RW / 4; h = dir > 0 ? Math.PI / 2 : -Math.PI / 2 } if (G.vehicles.some(v => !v.dead && Math.hypot(v.x - px, v.z - pz) < 9)) return false; const type = pick(['sedan', 'sedan', 'sedan', 'van', 'muscle', 'sport', 'truck']); new Vehicle(type, px, pz, h, type === 'sedan' || type === 'van' ? pick(['#c0392b', '#2980b9', '#27ae60', '#f1c40f', '#8e44ad', '#ecf0f1', '#34495e', '#e67e22']) : null, { mode: 'traffic', axis: ax, dir, next: null }); return true });
   if (np < tgtP) spawnRing(25, 110, (x, z) => { const n = nearestNode(x, z), px = n.cx * P + (n.ix ? P - 1.3 : RW + 1.3), pz = n.cz * P + (n.iz ? P - 1.3 : RW + 1.3); { const cc = G.chunks.get(n.cx + ',' + n.cz); if (!cc || cc.kind === 0 || cc.kind === 7) return false; } new Ped(px, pz, false); return true });
-  const stars = Math.min(5, Math.floor(G.heat / 25)); if (stars > 0 && nc < stars * 2) spawnRing(60, 110, (x, z) => { const cx = Math.floor(x / P), cz = Math.floor(z / P); const px = cx * P + RW / 2 - 3.5, pz = cz * P + rand(RW + 3, P - 3); new Vehicle('police', px, pz, 0, null, { mode: 'cop' }); return true });
+  const stars = Math.min(5, Math.floor(G.heat / 40)); if (stars > 0 && nc < stars * 2) spawnRing(60, 110, (x, z) => { const cx = Math.floor(x / P), cz = Math.floor(z / P); const px = cx * P + RW / 2 - 3.5, pz = cz * P + rand(RW + 3, P - 3); new Vehicle('police', px, pz, 0, null, { mode: 'cop' }); return true });
   if (ST.mode === 'maxpain' && ng < 5) spawnRing(30, 60, (x, z) => { const n = nearestNode(x, z); new Ped(n.cx * P + RW + 2, n.cz * P + RW + 2, true); return true });
   if (ST.mode === 'chaos') { ST.dirT -= .25; if (ST.dirT <= 0) { ST.dirT = rand(7, 13); const r = Math.random(), c = G.bosses.filter(b => !b.dead); if (r < .22 && !c.some(b => b.kind === 'wither')) { const f = CAM.fwd(); new Boss('wither', player.x + f.x * 30, player.z + f.z * 30); toast('¡WITHER!') } else if (r < .38 && !c.some(b => b.kind === 'dragon')) { new Boss('dragon', player.x, player.z); toast('¡ENDER DRAGON!') } else if (r < .6) { for (let i = 0; i < 4; i++) { const a = rand(0, 6.28); new Boss('creeper', player.x + Math.cos(a) * 35, player.z + Math.sin(a) * 35) } toast('¡CREEPERS!') } else if (r < .85) { for (let i = 0; i < 6; i++)setTimeout(meteor, i * 450); toast('¡METEOROS!') } else G.heat += 30 } }
 }
@@ -230,7 +236,7 @@ function hud(dt) {
   $('money').textContent = '$' + SAVE.money.toLocaleString(); const st = Math.min(5, Math.floor(G.heat / 25)); $('stars').innerHTML = [0, 1, 2, 3, 4].map(i => `<span style="color:${i < st ? (Math.floor(G.t * 4) % 2 ? '#ffd23f' : '#ff8a00') : 'rgba(255,255,255,.25)'}">★</span>`).join('');
   $('hp').firstChild.style.width = clamp(player.hp, 0, 100) + '%'; $('ar').style.display = player.armor > 0 ? 'block' : 'none'; $('bt').style.display = (ST.btOn || player.bt < 100) ? 'block' : 'none'; $('ar').firstChild.style.width = clamp(player.armor, 0, 100) + '%'; $('bt').firstChild.style.width = player.bt + '%'; $('wep').textContent = (player.veh && player.veh.S.tank ? 'Cañón del tanque' : WN[player.weapon]) + ' · ' + THEMES[SAVE.theme].name;
   const v = player.veh; $('speed').innerHTML = v ? Math.round(v.speed * 3.6) + '<small> km/h</small>' : ''; $('nit').style.display = v ? 'block' : 'none'; if (v) $('nit').firstChild.style.width = clamp(v.nitE / (100 + (SAVE.nitro - 1) * 40) * 100, 0, 100) + '%';
-  const ms = $('mission'); const mt = missionText() || EV.hud; ms.style.display = mt ? 'block' : 'none'; ms.textContent = mt;
+  $('camname').style.display = 'block'; $('camname').textContent = clockText(); $('wep').style.display = 'block'; $('wep').textContent = Object.entries(SAVE.inv).filter(([k, v]) => v > 0).map(([k, v]) => (INV_NAMES[k] || k) + v).join(' '); const ms = $('mission'); const mt = missionText() || EV.hud || promptText(); ms.style.display = mt ? 'block' : 'none'; ms.textContent = mt;
   const bs = G.bosses.filter(b => !b.dead && b.kind !== 'creeper'); $('bosses').innerHTML = bs.map(b => `<div>${b.nm}</div><div class="bar"><i style="width:${Math.max(0, b.hp / b.max * 100)}%"></i></div>`).join('');
   $('feed').innerHTML = ST.feed.map(f => `<div>${f.t}</div>`).join(''); for (const f of ST.feed) f.d -= dt; ST.feed = ST.feed.filter(f => f.d > 0);
   $('cross').style.display = (!player.veh && ST.camMode < 3) || (ST.camMode === 2) ? 'block' : 'none'; if (ST.toastT > 0) { ST.toastT -= dt; if (ST.toastT <= 0) $('toast').style.opacity = 0 }
@@ -255,9 +261,9 @@ function update(raw) {
   const target = ST.btOn ? .2 : 1; G.timeScale += (target - G.timeScale) * Math.min(1, raw * 6); const dt = raw * G.timeScale, pdt = raw * (ST.btOn ? .55 : 1);
   player.update(raw, pdt, I, CAM.yaw); if (I.fire && !ST.paused) shoot();
   stepActors(dt, pdt); updateFx(dt);
-  G.heat = clamp(G.heat - (G.heat > 0 ? 1.4 : 0) * dt, 0, 130);
+  G.heat = clamp(G.heat - (G.heat > 0 ? 2.2 : 0) * dt, 0, 130);
   updateChunks(player.x, player.z, frameN < 3 ? 6 : 1); if (frameN % 60 === 0) despawnFar(player.x, player.z, 200);
-  director(raw); updateMission(raw);
+  director(raw); updateMission(raw); updateRob(raw); updateFish(raw); updatePet(raw); dayNight(raw);
   // dinero por derrape
   const v = player.veh; if (v && Math.abs(v.vl) > 4 && v.speed > 14 && v.y < .1) { ST.drift += Math.abs(v.vl) * raw * 3.5; ST.driftT = 0 } else if (ST.drift > 0) { ST.driftT += raw; if (ST.driftT > .9) { const pay = Math.floor(ST.drift * 1.2); if (pay >= 25) G.hooks.addMoney(pay, 'DERRAPE +$' + pay); ST.drift = 0 } }
   let b = null, bd = 4.5; for (const p of G.peds) if (!p.dead && !p.hostile) { const d = Math.hypot(p.x - player.x, p.z - player.z); if (d < bd) { bd = d; b = p } } ST.nearPed = player.veh ? null : b;
@@ -266,6 +272,7 @@ function update(raw) {
 }
 function frame(now) { const raw = Math.min(.05, (now - last) / 1000); last = now; if (!ST.paused) update(raw); else if (ST.talkPed) { updateCam(raw) } renderer.render(scene, cam); requestAnimationFrame(frame) }
 W.R = 2 + SAVE.quality; resize(); applyTheme(SAVE.theme); applyCamEnv(); player.weapon = 'pistol'; initEvents({ fwd: () => CAM.fwd(), say: (s, d) => toast(s, d || 2.2), money: n => G.hooks.addMoney(n, ''), canvas: cv, overlay: $('psy') });
-window.__caos = { G, ST, player, startGame, CAM, SAVE, EV, startEvent, RUST, setCam: m => { ST.camMode = m; applyCamEnv() }, Boss, Vehicle, Ped, explode, update };
+initSystems({ scene, toast, feed });
+window.__caos = { harvest: (typeof harvest !== "undefined" ? harvest : null), nearRes, nearWater, SYS, G, ST, player, startGame, CAM, SAVE, EV, startEvent, RUST, setCam: m => { ST.camMode = m; applyCamEnv() }, Boss, Vehicle, Ped, explode, update };
 requestAnimationFrame(frame);
 (async () => { await initRust(); const q = new URLSearchParams(location.hash.replace(/^#auto&?/, '')); if (q.get('theme')) SAVE.theme = q.get('theme'); if (q.get('mode')) SAVE.mode = q.get('mode'); ST.mode = SAVE.mode; startGame(); if (q.get('cam')) window.__caos.setCam(+q.get('cam')); if (q.get('ev')) startEvent(q.get('ev')); if (location.hash.startsWith('#auto')) setTimeout(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'w' })), 300) })();

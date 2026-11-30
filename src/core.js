@@ -28,7 +28,7 @@ export const MODES = {
   chaos: { name: 'Caos total', desc: 'Wither, dragón, creepers y meteoros cada rato.' },
   maxpain: { name: 'Max Pain', desc: 'Pandilleros te atacan, tiempo bala recarga al matar.' }
 };
-const def = { money: 500, cars: ['sport'], car: 'sport', nitro: 1, armor: 0, weapons: { pistol: 1, rocket: 0, mini: 0 }, theme: 'gta6', mode: 'free', quality: 2, seed: 1337, ai: 1, vol: .6, stats: { destroyed: 0, earned: 0 } };
+const def = { inv: { madera: 0, piedra: 0, hierro: 0, pescado: 0, carne: 0 }, pet: 0, money: 500, cars: ['sport'], car: 'sport', nitro: 1, armor: 0, weapons: { pistol: 1, rocket: 0, mini: 0 }, theme: 'gta6', mode: 'free', quality: 2, seed: 1337, ai: 1, vol: .6, stats: { destroyed: 0, earned: 0 } };
 let stored = {}; try { stored = JSON.parse(localStorage.getItem('caos3d') || '{}') } catch (e) { }
 export const SAVE = Object.assign(def, stored);
 if (SAVE.v !== 3) { SAVE.v = 3; SAVE.theme = 'mc'; SAVE.mode = 'free' }
