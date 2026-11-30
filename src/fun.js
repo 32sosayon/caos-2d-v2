@@ -4,14 +4,14 @@ import { G, SAVE, save, rand, ri, pick, clamp, sfx } from './core.js';
 export const FUN = { combo: 0, comboT: 0, comboMax: 0, buffs: { frenzy: 0, dmg: 0 }, ctx: { toast() { }, feed() { } }, amb: null, wave: 0, truck: null, boss: null, nextAmb: 45, nextTruck: 80, nextBoss: 150, hud: '' };
 export const xpNeed = l => 80 + l * l * 30;
 export const recalc = () => { G.diff = 1 + .09 * (SAVE.lvl - 1) };
-export const dmgMul = () => (1 + .07 * (SAVE.lvl - 1)) * (FUN.buffs.dmg > 0 ? 2 : 1);
+export const dmgMul = () => (1 + .07 * (SAVE.lvl - 1) + .12 * ((SAVE.perks && SAVE.perks.dmg) || 0)) * (FUN.buffs.dmg > 0 ? 2 : 1);
 
 export function addXP(n) {
   n = Math.round(n); if (n <= 0) return; SAVE.xp += n;
   while (SAVE.xp >= xpNeed(SAVE.lvl)) {
     SAVE.xp -= xpNeed(SAVE.lvl); SAVE.lvl++; recalc(); const pay = 300 * SAVE.lvl; SAVE.money += pay;
     if (G.player) { G.player.hp = 100; G.player.armor = Math.min(100, (G.player.armor || 0) + 20) }
-    sfx('level'); FUN.ctx.toast('⭐ ¡NIVEL ' + SAVE.lvl + '! +$' + pay, 2.4); FUN.ctx.feed('⭐ Nivel ' + SAVE.lvl + ' · más daño, enemigos más duros')
+    sfx('level'); FUN.ctx.toast('⭐ ¡NIVEL ' + SAVE.lvl + '! +$' + pay, 2.4); FUN.ctx.feed('⭐ Nivel ' + SAVE.lvl + ' · más daño, enemigos más duros'); if (FUN.ctx.levelUp) FUN.ctx.levelUp()
   }
 }
 

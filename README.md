@@ -10,6 +10,12 @@ APK: Releases o `apk/caos-2d-v2.apk`. Versión clásica 2D: `www/classic.html`.
 - **3 retos rotativos** (pestaña 🏆) con recompensa en dinero y XP.
 - Arreglos: se veía el inventario en vez del arma, teclas atascadas al perder el foco, guardado antiguo con campos que faltaban (NaN), la IA en línea ya no viene activada por defecto, calidad gráfica menor en móvil, pausa automática al salir de la app, HUD sin reconstruir el DOM cada frame.
 
+## Versión 7: mezcla de todos mis juegos
+- **Bahía Omega:** diario de 9 capítulos (se desbloquea al subir de nivel), voz TTS para NPC y diario, portal DMT psicodélico, arena de choques, granja/economía pasiva.
+- **Neon Coast:** bandas con territorios (vence sus emboscadas 3 veces y cobras renta por minuto), cajas de botín y combos.
+- **Caos Voxel / Leonida:** jefe nuevo El Segador (parpadea y golpea el suelo), Gólem, Wither y Dragón escalan con tu nivel.
+- **Ideas externas:** mejoras roguelike (elige 1 de 3 al subir de nivel u oleada: daño, cadencia, regeneración, imán, codicia, muerte explosiva, vampiro), modo **Oleadas** estilo survivors, granja con cultivos.
+
 ## Compilar
 - Web: `npm run build` (esbuild -> `www/game.js`) y servir `www/`.
 - APK: `.\build-apk.ps1` (JDK 17, Android SDK y keystore propia; la keystore NO está en el repo).

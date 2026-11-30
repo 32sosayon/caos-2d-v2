@@ -5,6 +5,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:none}
 html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:Impact,'Arial Black',Arial,sans-serif;color:#fff}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#perk{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(10,0,30,.85);z-index:9;font-family:Arial;color:#ffd23f}#perkb{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}#perkb .btn{width:200px;padding:14px;font-size:15px;background:#2a1450;border:2px solid #ffd23f;color:#fff;border-radius:10px;touch-action:manipulation}
 .pop{position:fixed;display:none;transform:translate(-50%,-50%);font:bold 16px Arial;text-shadow:0 2px 0 #000,0 0 4px #000;pointer-events:none;z-index:3}
 #lvl{left:16px;top:101px;font-size:12px;color:#ffd23f}#xp{left:16px;top:117px;width:120px}#xp i{background:#ffd23f}
 #combo{left:50%;top:22%;transform:translateX(-50%);font-size:34px;color:#ff8a00;font-style:italic;display:none}
@@ -66,7 +67,7 @@ body.bt #fx{opacity:1}body.bt canvas#c{filter:grayscale(.65) contrast(1.15) sepi
 <div class="hud" id="speed"></div><div class="hud bar" id="nit"><i></i></div>
 <div class="hud" id="mission"></div><div class="hud" id="bosses"></div>
 <div class="hud" id="toast"></div><div class="hud" id="feed"></div><div class="hud" id="cross"></div><div class="hud" id="drift"></div><div class="hud" id="camname"></div>
-<div id="wasted">WASTED</div>
+<div id="wasted">WASTED</div><div id="perk"><h2>⭐ ELIGE UNA MEJORA</h2><div id="perkb"></div></div>
 <div id="talk"><h3 id="tn"></h3><p id="tt"></p><div id="tb"></div></div>
 <div id="touch"><div id="joy"><div id="knob"></div></div></div>
 <div id="psy"></div><div id="menu" style="display:none"><h1>CAOS <span>3D</span> · GTA VI × MINECRAFT</h1><div id="tabs"></div><div id="body"></div></div>

@@ -26,11 +26,12 @@ export const MODES = {
   missions: { name: 'Misiones', desc: 'Entregas, carreras y trabajos sin parar.' },
   race: { name: 'Carreras (NFS)', desc: 'Carreras callejeras seguidas, tráfico denso y nitro.' },
   chaos: { name: 'Caos total', desc: 'Wither, dragón, creepers y meteoros cada rato.' },
+  survivors: { name: 'Oleadas', desc: 'Sobrevive oleadas infinitas cada vez más duras. Entre oleadas eliges una mejora.' },
   aventura: { name: 'Aventura', desc: 'Todo mezclado: emboscadas, camiones blindados, jefes, sucesos, retos y nivel que sube la dificultad.' },
   glitch: { name: 'Fallos controlados', desc: 'El mundo se rompe a ratos: coches que rebotan, tiempo lento, gravedad rara. Un fallo cada 14–22 s.' },
   maxpain: { name: 'Max Pain', desc: 'Pandilleros te atacan, tiempo bala recarga al matar.' }
 };
-const def = { inv: { madera: 0, piedra: 0, hierro: 0, pescado: 0, carne: 0 }, pet: 0, money: 500, cars: ['sport'], car: 'sport', nitro: 1, armor: 0, weapons: { pistol: 1, rocket: 0, mini: 0 }, theme: 'gta6', mode: 'free', quality: 2, seed: 1337, ai: 0, vol: .6, lvl: 1, xp: 0, chal: [], stats: { destroyed: 0, earned: 0, kills: 0, bosses: 0 } };
+const def = { inv: { madera: 0, piedra: 0, hierro: 0, pescado: 0, carne: 0 }, pet: 0, money: 500, cars: ['sport'], car: 'sport', nitro: 1, armor: 0, weapons: { pistol: 1, rocket: 0, mini: 0 }, theme: 'gta6', mode: 'free', quality: 2, seed: 1337, ai: 0, vol: .6, lvl: 1, xp: 0, chal: [], perks: {}, turf: [0, 0, 0, 0, 0], farm: [], lore: 0, play: 0, tts: 1, stats: { destroyed: 0, earned: 0, kills: 0, bosses: 0 } };
 if (matchMedia('(pointer:coarse)').matches) def.quality = 1;
 let stored = {}; try { stored = JSON.parse(localStorage.getItem('caos3d') || '{}') } catch (e) { }
 export const SAVE = Object.assign(def, stored);

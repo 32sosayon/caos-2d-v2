@@ -2,6 +2,7 @@ import { THREE, G, P, RW, SAVE, save, THEMES, MODES, rand, ri, clamp, lerp, pick
 import { initWorld, applyTheme, updateChunks, buildingAtPoint, nearBuildings, pushOut, W, initRust, RUST } from './world.js';
 import { initEvents, updateEvents, EV, EVENTS, startEvent } from './events.js';
 import { updateGlitch, initSystems, dayNight, updateRob, updateFish, updatePet, spawnPet, nearTarget, nearRes, nearWater, harvest, startRob, startFish, promptText, clockText, SYS, RECIPES, craft, INV_NAMES } from './systems.js';
+import { MIX, speak, LORE, checkLore, PERKS, perk, perkChoices, takePerk, GANGS, turf, owned, gangWin, CROPS, farmSlots, plots, startArena, arenaKill, updateMix, svText, svReset } from './mix.js';
 import { FUN, xpNeed, recalc, dmgMul, addXP, onKill, track, initChallenges, chalText, PU, randPU, applyPU, updateFun, buffText } from './fun.js';
 import { initActors, updateFx, stepActors, despawnFar, disposeAll, player, Vehicle, VT, Ped, Proj, Boss, Pickup, FX, explode, nearestNode } from './actors.js';
 
@@ -20,22 +21,22 @@ G.input = { x: 0, y: 0 };
 /* ---------- ayudantes de UI ---------- */
 function toast(t, d = 1.6) { const e = $('toast'); e.textContent = t; e.style.opacity = 1; ST.toastT = d }
 function feed(t) { ST.feed.push({ t, d: 3 }); if (ST.feed.length > 5) ST.feed.shift() }
-G.hooks.addMoney = (n, label) => { SAVE.money += n; if (n >= 25 && !label) popup('+$' + n, player.x, 3, player.z, '#7dff7d'); SAVE.stats.earned = (SAVE.stats.earned || 0) + n; sfx('cash', .6); if (label) feed(label); if (ST.mission && ST.mission.type === 'rampage' && label && label.startsWith('Edificio')) ST.mission.n++ };
+G.hooks.addMoney = (n, label) => { n = Math.round(n * (1 + .15 * perk('greed'))); SAVE.money += n; if (n >= 25 && !label) popup('+$' + n, player.x, 3, player.z, '#7dff7d'); SAVE.stats.earned = (SAVE.stats.earned || 0) + n; sfx('cash', .6); if (label) feed(label); if (ST.mission && ST.mission.type === 'rampage' && label && label.startsWith('Edificio')) ST.mission.n++ };
 G.hooks.bdestroy = b => { track('build'); addXP(15); SAVE.stats.destroyed = (SAVE.stats.destroyed || 0) + 1; G.heat += 5; G.hooks.addMoney(Math.round(40 + b.h0 * 4), 'Edificio destruido +$' + Math.round(40 + b.h0 * 4)) };
 G.hooks.pedDown = p => {
   const V = p.V, c = ri(V.cash[0], V.cash[1]); new Pickup(p.x, p.z, c); if (ST.mission && ST.mission.type === 'bounty' && p.hostile) ST.mission.n++;
-  if (p.hostile) { player.bt = Math.min(100, player.bt + 25); ST.kills++; onKill(p.variant !== 'gang'); if (p.variant !== 'gang') { FX.puff(p.x, 1, p.z, 12, 'spark', 5); G.shake += .4 } popup('+$' + c, p.x, 2.4, p.z, '#7dff7d'); if (Math.random() < (p.variant === 'gang' ? .12 : .5)) new Pickup(p.x + 1, p.z + 1, 0, randPU()); if (FUN.amb && p.amb) FUN.amb.left-- }
+  if (p.hostile) { player.bt = Math.min(100, player.bt + 25); ST.kills++; onKill(p.variant !== 'gang'); if (perk('vamp')) player.hp = Math.min(100, player.hp + 3 * perk('vamp')); if (perk('boom')) explode(p.x, 1, p.z, 3 + perk('boom'), 20 + 8 * perk('boom'), 'p'); if (p.variant !== 'gang') { FX.puff(p.x, 1, p.z, 12, 'spark', 5); G.shake += .4 } popup('+$' + c, p.x, 2.4, p.z, '#7dff7d'); if (Math.random() < (p.variant === 'gang' ? .12 : .5)) new Pickup(p.x + 1, p.z + 1, 0, randPU()); if (FUN.amb && p.amb) FUN.amb.left-- }
   else if (Math.random() < .04) new Pickup(p.x, p.z, 0, 'hp')
 };
 G.hooks.powerup = k => applyPU(k, player);
 G.hooks.dmgMul = dmgMul;
-G.hooks.magnet = () => FUN.buffs.dmg > 0 || FUN.buffs.frenzy > 0 ? 1 : 0;
+G.hooks.magnet = () => FUN.buffs.dmg > 0 || FUN.buffs.frenzy > 0 || perk('magnet') ? 1 : 0;
 G.hooks.hitmark = (t, d, x, y, z) => { sfx('tick', .6); const c = $('cross'); c.style.borderColor = '#ff4040'; c.style.transform = 'scale(1.4)'; clearTimeout(c._t); c._t = setTimeout(() => { c.style.borderColor = ''; c.style.transform = '' }, 90); popup(String(Math.round(d)), x, y + 1, z, '#fff') };
-G.hooks.carDown = v => { if (v.loot) { FUN.truck = null; for (let i = 0; i < 9; i++) new Pickup(v.x + rand(-6, 6), v.z + rand(-6, 6), ri(150, 350)); new Pickup(v.x + 2, v.z, 0, randPU()); new Pickup(v.x - 2, v.z, 0, 'dmg'); track('truck'); addXP(180); toast('💰 CAMIÓN BLINDADO DESTRUIDO', 2.2); sfx('level') } else if (!v.silent) new Pickup(v.x, v.z, ri(30, 150)) };
+G.hooks.carDown = v => { if (v.arena) arenaKill(); if (v.loot) { FUN.truck = null; for (let i = 0; i < 9; i++) new Pickup(v.x + rand(-6, 6), v.z + rand(-6, 6), ri(150, 350)); new Pickup(v.x + 2, v.z, 0, randPU()); new Pickup(v.x - 2, v.z, 0, 'dmg'); track('truck'); addXP(180); toast('💰 CAMIÓN BLINDADO DESTRUIDO', 2.2); sfx('level') } else if (!v.silent) new Pickup(v.x, v.z, ri(30, 150)) };
 G.hooks.copDown = () => { G.heat += 10 };
-G.hooks.bossDown = b => { const pay = Math.round(b.kind === 'golem' ? 1500 : 2500); G.hooks.addMoney(pay, b.nm + ' derrotado +$' + pay); for (let i = 0; i < 8; i++)new Pickup(b.x + rand(-8, 8), b.z + rand(-8, 8), ri(100, 300)); for (let i = 0; i < 3; i++) new Pickup(b.x + rand(-5, 5), b.z + rand(-5, 5), 0, randPU()); toast(b.nm.toUpperCase() + ' DERROTADO', 2.4); SAVE.stats.bosses = (SAVE.stats.bosses || 0) + 1; track('boss'); addXP(b.kind === 'golem' ? 250 : 500); if (FUN.boss === b) FUN.boss = null; save() };
+G.hooks.bossDown = b => { const pay = Math.round(b.kind === 'golem' ? 1500 : b.kind === 'segador' ? 2000 : 2500); G.hooks.addMoney(pay, b.nm + ' derrotado +$' + pay); for (let i = 0; i < 8; i++)new Pickup(b.x + rand(-8, 8), b.z + rand(-8, 8), ri(100, 300)); for (let i = 0; i < 3; i++) new Pickup(b.x + rand(-5, 5), b.z + rand(-5, 5), 0, randPU()); toast(b.nm.toUpperCase() + ' DERROTADO', 2.4); SAVE.stats.bosses = (SAVE.stats.bosses || 0) + 1; track('boss'); addXP(b.kind === 'golem' ? 250 : 500); if (FUN.boss === b) FUN.boss = null; save() };
 G.hooks.hurt = d => { const h = $('hurt'); h.style.opacity = Math.min(1, d / 25 + .3); setTimeout(() => h.style.opacity = 0, 200) };
-G.hooks.wasted = () => { FUN.combo = 0; FUN.buffs.frenzy = FUN.buffs.dmg = 0; ST.wasted = 3.5; $('wasted').style.display = 'flex'; $('wasted').textContent = 'WASTED'; if (ST.mission) failMission('Has muerto') };
+G.hooks.wasted = () => { svReset(); FUN.combo = 0; FUN.buffs.frenzy = FUN.buffs.dmg = 0; ST.wasted = 3.5; $('wasted').style.display = 'flex'; $('wasted').textContent = 'WASTED'; if (ST.mission) failMission('Has muerto') };
 G.hooks.hostileOn = () => ST.mode === 'maxpain' || G.heat > 35;
 G.hooks.carjack = v => { G.heat += 12; const p = new Ped(v.x + 2, v.z, false); p.scare(v.x, v.z); p.say('¡Mi coche!', 3); p.remember('el jugador me robó el coche') };
 G.hooks.shootAt = (x, y, z, team, dmg, tx, tz, acc) => { const pl = player; tx = tx ?? pl.x; tz = tz ?? pl.z; const ty = pl.veh ? 1.2 : 1.1 + pl.y; let dx = tx - x, dy = ty - y, dz = tz - z; const d = Math.hypot(dx, dy, dz) || 1; dx /= d; dy /= d; dz /= d; const s = acc ?? .045; dx += rand(-s, s); dy += rand(-s, s); dz += rand(-s, s); new Proj({ type: 'bullet', team, x, y, z, vx: dx * 60, vy: dy * 60, vz: dz * 60, life: 1.5, dmg }); sfx('shot', clamp(1 - d / 90, 0, .6)) };
@@ -91,7 +92,7 @@ function aimDir() {
   const d = tgt.sub(mz).normalize(); return { x: d.x, y: d.y, z: d.z }
 }
 function shoot() {
-  if (player.dead || player.fireCd > 0) return; const fr = FUN.buffs.frenzy > 0 ? .5 : 1; const d = aimDir(), v = player.veh; let w = player.weapon, sp = 0; player.aimT = .4;
+  if (player.dead || player.fireCd > 0) return; const fr = (FUN.buffs.frenzy > 0 ? .5 : 1) * Math.max(.4, 1 - .1 * perk('rate')); const d = aimDir(), v = player.veh; let w = player.weapon, sp = 0; player.aimT = .4;
   if (v && v.S.tank) w = 'rocket'; const ox = player.x + d.x * 1.2, oy = (v ? 1.6 : 1.4) + player.y, oz = player.z + d.z * 1.2;
   if (!d.y && d.y !== 0) d.y = 0; if (!player.veh) player.h = Math.atan2(d.x, d.z);
   if (w === 'pistol') { sp = .02; player.fireCd = .24 * fr; mk('bullet', 90, 22) } else if (w === 'mini') { sp = .07; player.fireCd = .06 * fr; mk('bullet', 95, 9) } else { player.fireCd = (v && v.S.tank ? 1.1 : 1) * fr; mk('rocket', 55, 0, 10, v && v.S.tank ? 90 : 75) }
@@ -168,16 +169,21 @@ function talk() {
   if (player.veh || player.dead) return; let b = null, bd = 4.5; for (const p of G.peds) { if (p.dead || p.hostile) continue; const d = Math.hypot(p.x - player.x, p.z - player.z); if (d < bd) { bd = d; b = p } } if (!b) return;
   ST.talkPed = b; b.state = 'talk'; b.talk = 30; ST.paused = true; $('talk').style.display = 'block'; $('tn').textContent = `${b.name} · ${b.trait}`; $('tt').textContent = b.mood === 'asustado' ? '😨 ...' : 'Te mira...';
   const acts = [['👋 Saludar', 'hola', 'Hola, ¿cómo estás?'], ['💼 Pedir trabajo', 'trabajo', 'Necesito un trabajo o encargo'], ['😂 Chiste', 'chiste', 'Cuéntame un chiste'], ['💵 Propina $20', 'propina', 'Toma una propina'], ['😠 Amenazar', 'amenaza', 'Dame tu dinero o te irá mal'], ['✖ Cerrar', 'x', '']]; const box = $('tb'); box.innerHTML = '';
-  for (const [l, k, t] of acts) { const bt = document.createElement('button'); bt.textContent = l; bt.onclick = async () => { if (k === 'x') return closeTalk(); if (k === 'propina') { if (SAVE.money < 20) { $('tt').textContent = 'No tienes suficiente dinero.'; return } SAVE.money -= 20; b.remember('el jugador me dio una propina'); b.mood = 'contento' } if (k === 'amenaza') { b.remember('el jugador me amenazó'); b.mood = 'asustado'; b.fear = 1 } $('tt').textContent = '...'; const r = await askAI(b, k, t); $('tt').textContent = r; b.say(r, 4); if (k === 'trabajo') { setTimeout(() => { if (!ST.mission) { closeTalk(); startMission() } }, 1800) } if (k === 'amenaza') { setTimeout(() => { closeTalk(); if (b.trait === 'valiente') { b.hostile = true; b.hp = 60 } else b.scare(player.x, player.z) }, 1500) } }; box.appendChild(bt) }
+  for (const [l, k, t] of acts) { const bt = document.createElement('button'); bt.textContent = l; bt.onclick = async () => { if (k === 'x') return closeTalk(); if (k === 'propina') { if (SAVE.money < 20) { $('tt').textContent = 'No tienes suficiente dinero.'; return } SAVE.money -= 20; b.remember('el jugador me dio una propina'); b.mood = 'contento' } if (k === 'amenaza') { b.remember('el jugador me amenazó'); b.mood = 'asustado'; b.fear = 1 } $('tt').textContent = '...'; const r = await askAI(b, k, t); $('tt').textContent = r; b.say(r, 4); speak(r, b.trait === 'cobarde' ? 1.4 : b.trait === 'valiente' ? .8 : 1); if (k === 'trabajo') { setTimeout(() => { if (!ST.mission) { closeTalk(); startMission() } }, 1800) } if (k === 'amenaza') { setTimeout(() => { closeTalk(); if (b.trait === 'valiente') { b.hostile = true; b.hp = 60 } else b.scare(player.x, player.z) }, 1500) } }; box.appendChild(bt) }
 }
 function closeTalk() { $('talk').style.display = 'none'; if (ST.talkPed && ST.talkPed.state === 'talk') ST.talkPed.state = 'walk'; ST.talkPed = null; if (!$('menu').style.display || $('menu').style.display === 'none') ST.paused = false }
 
+/* ---------- mejora roguelike ---------- */
+function openPerk() {
+  MIX.pend--; const o = perkChoices(); if (!o.length) return; ST.paused = true; engineOff(); const el = $('perk'); el.style.display = 'flex'; const bx = $('perkb'); bx.innerHTML = '';
+  for (const k of o) { const b = document.createElement('button'); b.className = 'btn'; b.innerHTML = '<b>' + PERKS[k].n + '</b><br><small>' + PERKS[k].d + ' · nivel ' + (perk(k) + 1) + '</small>'; b.onclick = () => { takePerk(k); el.style.display = 'none'; sfx('level', .6); if (MIX.pend > 0) { openPerk(); return } if ($('menu').style.display !== 'flex') { ST.paused = false; last = performance.now() } }; bx.appendChild(b) }
+}
 /* ---------- menú y tienda ---------- */
 let tab = 'play';
 function openMenu(t) { ST.paused = true; $('menu').style.display = 'flex'; showTab(t || 'play'); engineOff() }
 function closeMenu() { $('menu').style.display = 'none'; ST.paused = false; last = performance.now(); auInit() }
 function showTab(t) {
-  tab = t; const tabs = [['play', '▶'], ['retos', '🏆'], ['shop', '🛒'], ['mods', '🧟'], ['craft', '🔨'], ['set', '⚙']]; $('tabs').innerHTML = ''; for (const [k, l] of tabs) { const b = document.createElement('button'); b.className = 'btn' + (k === t ? ' on' : ''); b.textContent = l; b.onclick = () => showTab(k); $('tabs').appendChild(b) }
+  tab = t; const tabs = [['play', '▶'], ['retos', '🏆'], ['granja', '🌱'], ['diario', '📖'], ['shop', '🛒'], ['mods', '🧟'], ['craft', '🔨'], ['set', '⚙']]; $('tabs').innerHTML = ''; for (const [k, l] of tabs) { const b = document.createElement('button'); b.className = 'btn' + (k === t ? ' on' : ''); b.textContent = l; b.onclick = () => showTab(k); $('tabs').appendChild(b) }
   const B = $('body'); B.innerHTML = ''; const h = (s, tag = 'h2') => { const e = document.createElement(tag); e.textContent = s; B.appendChild(e) };
   const grid = () => { const g = document.createElement('div'); g.className = 'grid'; B.appendChild(g); return g }; const card = (g, title, desc, on, fn) => { const c = document.createElement('div'); c.className = 'card' + (on ? ' on' : ''); c.innerHTML = `<b>${title}</b><small>${desc}</small>`; c.onclick = fn; g.appendChild(c) };
   const money = document.createElement('div'); money.style.cssText = 'color:#7dff7d;font:bold 18px Arial;margin:6px 0'; money.textContent = '💵 $' + SAVE.money.toLocaleString(); B.appendChild(money);
@@ -186,10 +192,21 @@ function showTab(t) {
     g = grid(); for (const [k, v] of Object.entries(MODES)) card(g, v.name, '', ST.mode === k, () => { ST.mode = SAVE.mode = k; showTab('play') });
     g = grid(); card(g, '🕹 Clásico 2D', '', false, () => { location.href = 'classic.html' });
     const go = document.createElement('button'); go.id = 'go'; go.className = 'btn'; go.textContent = ST.started ? '▶ APLICAR Y CONTINUAR' : '▶ JUGAR'; go.onclick = () => startGame(); B.appendChild(go)
+  } else if (t === 'granja') {
+    h('Granja · ' + plots() + ' parcelas (más con el nivel)'); const gf = grid(), fs = farmSlots(), nowT = SAVE.play || 0;
+    fs.forEach((s, i) => {
+      if (!s) { for (const [ci, c] of CROPS.entries()) card(gf, 'Parcela ' + (i + 1) + ': plantar ' + c.n, 'Cuesta $' + c.c + ' · crece ' + c.t + ' s de juego · vale $' + c.v, false, () => { if (SAVE.money < c.c) { toast('Falta dinero', 1); return } SAVE.money -= c.c; fs[i] = { c: ci, t0: nowT }; save(); sfx('ok'); showTab('granja') }) }
+      else { const c = CROPS[s.c], left = Math.ceil(c.t - (nowT - s.t0)); if (left <= 0) card(gf, 'Parcela ' + (i + 1) + ': ' + c.n + ' LISTO', 'Toca para cosechar +$' + c.v, true, () => { G.hooks.addMoney(c.v, ''); addXP(c.v / 10); fs[i] = null; save(); showTab('granja') }); else card(gf, 'Parcela ' + (i + 1) + ': ' + c.n, 'Creciendo · faltan ' + left + ' s (el tiempo corre mientras juegas)', false, () => { }) }
+    });
+    const dg = document.createElement('div'); dg.style.cssText = 'font:14px/1.5 Arial;color:#ccc;margin-top:8px'; dg.textContent = 'Economía pasiva: planta, juega y cosecha. Además, cada territorio de banda que dominas da renta cada minuto.'; B.appendChild(dg)
+  } else if (t === 'diario') {
+    h('Diario · ' + (SAVE.lore || 0) + '/' + LORE.length + ' capítulos (se desbloquean al subir de nivel)'); for (let i = 0; i < LORE.length; i++) { const d = document.createElement('div'); d.style.cssText = 'font:14px/1.5 Arial;margin:6px 0;color:' + (i < (SAVE.lore || 0) ? '#fff' : '#666'); d.textContent = i < (SAVE.lore || 0) ? LORE[i][0] + ' — ' + LORE[i][1] : '🔒 Capítulo ' + (i + 1) + ' · nivel ' + (i + 2); if (i < (SAVE.lore || 0)) d.onclick = () => speak(LORE[i][1], .9); B.appendChild(d) }
   } else if (t === 'retos') {
     h('Nivel ' + SAVE.lvl + ' · XP ' + SAVE.xp + '/' + xpNeed(SAVE.lvl)); const dd = document.createElement('div'); dd.style.cssText = 'font:14px/1.5 Arial;color:#ccc'; dd.textContent = 'Daño +' + Math.round((SAVE.lvl - 1) * 7) + '% · enemigos y jefes +' + Math.round((G.diff - 1) * 100) + '% de vida. Subir de nivel cura y da dinero. Abatidos: ' + (SAVE.stats.kills || 0) + ' · Jefes: ' + (SAVE.stats.bosses || 0); B.appendChild(dd);
     h('Retos activos'); const gc = grid(); for (const c of SAVE.chal) card(gc, '🏆 ' + chalText(c), 'Al completarlo se sustituye por otro', false, () => { });
-    h('Cómo se gana XP'); const d2 = document.createElement('div'); d2.style.cssText = 'font:14px/1.5 Arial;color:#ccc'; d2.textContent = 'Abatir enemigos (combos x cada vez más), misiones, atracos, jefes, camiones blindados (punto dorado), emboscadas y destruir edificios. Los cubos de colores dan vida, chaleco, daño x2 o disparo x2.'; B.appendChild(d2)
+    h('Cómo se gana XP'); const d2 = document.createElement('div'); d2.style.cssText = 'font:14px/1.5 Arial;color:#ccc'; d2.textContent = 'Abatir enemigos (combos x cada vez más), misiones, atracos, jefes, camiones blindados (punto dorado), emboscadas y destruir edificios. Los cubos de colores dan vida, chaleco, daño x2 o disparo x2.'; B.appendChild(d2);
+    h('Bandas (vence sus emboscadas 3 veces para dominarlas · ' + owned() + '/5)'); const gg = grid(); GANGS.forEach((gn, i) => card(gg, gn[0], 'Respeto ' + turf(i) + '/3' + (turf(i) >= 3 ? ' · TUYO (+$120/min)' : ''), turf(i) >= 3, () => { }));
+    h('Mejoras activas'); const dp = document.createElement('div'); dp.style.cssText = 'font:14px/1.5 Arial;color:#ccc'; dp.textContent = Object.keys(PERKS).filter(k => perk(k)).map(k => PERKS[k].n + ' x' + perk(k)).join(' · ') || 'Ninguna: al subir de nivel o superar una oleada eliges una.'; B.appendChild(dp)
   } else if (t === 'shop') {
     h('Coches'); let g = grid(); for (const [k, v] of Object.entries(VT)) { if (!v.price && k !== 'sport') continue; const own = SAVE.cars.includes(k); card(g, v.n + (own ? ' ✓' : ' · $' + v.price), `Vel ${v.top * 3.6 | 0} km/h · Resistencia ${v.hp}`, SAVE.car === k, () => { if (own) { SAVE.car = k; save(); showTab('shop'); toast('Coche elegido (tecla C)', 1) } else if (SAVE.money >= v.price) { SAVE.money -= v.price; SAVE.cars.push(k); SAVE.car = k; save(); sfx('cash'); showTab('shop') } else toast('Falta dinero', 1) }) }
     g = grid(); card(g, '🐶 Perro · $300', SYS.pet ? 'Ya lo tienes: te sigue' : 'Te sigue y te ayuda', !!SYS.pet, () => { if (SYS.pet) { toast('Ya tienes perro', 1); return } if (SAVE.money < 300) { toast('Falta dinero', 1); return } SAVE.money -= 300; spawnPet(); save(); showTab('shop') });
@@ -201,8 +218,9 @@ function showTab(t) {
     const ahead = d => { const f = CAM.fwd(); return [player.x + f.x * d, player.z + f.z * d] };
     sp('☠ Wither', 'Jefe volador que destruye edificios (+$2500)', 400, () => { const [x, z] = ahead(30); new Boss('wither', x, z); toast('¡WITHER INVOCADO!') }); sp('🐉 Ender Dragon', 'Jefe que escupe fuego morado (+$2500)', 900, () => { const [x, z] = ahead(30); new Boss('dragon', x, z); toast('¡ENDER DRAGON!') });
     sp('💚 5 Creepers', 'Corren hacia ti y explotan', 150, () => { for (let i = 0; i < 5; i++) { const [x, z] = ahead(30); new Boss('creeper', x + rand(-8, 8), z + rand(-8, 8)) } toast('¡CREEPERS!') }); sp('☄ Meteoros', 'Lluvia de fuego', 300, () => { for (let i = 0; i < 8; i++)setTimeout(() => meteor(), i * 400); toast('¡METEOROS!') });
+    sp('💀 El Segador', 'Jefe que parpadea y golpea el suelo (+$2000)', 1200, () => { const [x, z] = ahead(30); new Boss('segador', x, z); toast('¡EL SEGADOR!') });
     sp('💣 5 TNT', 'Cae del cielo cerca', 100, () => { for (let i = 0; i < 5; i++) { const [x, z] = ahead(20); new Proj({ type: 'tnt', team: 'p', x: x + rand(-8, 8), y: 40, z: z + rand(-8, 8), vx: 0, vy: 0, vz: 0, grav: 20, life: 6, r: 14, pow: 100 }) } })
-    const g2 = grid(); h('Sucesos'); for (const [k, n] of Object.entries(EVENTS)) card(g2, n, '', false, () => { closeMenu(); startEvent(k) })
+    const g2 = grid(); h('Sucesos'); for (const [k, n] of Object.entries(EVENTS)) card(g2, n, '', false, () => { closeMenu(); startEvent(k) }); card(g2, '🏟 Arena de choques', 'Destruye coches en 70 s', false, () => { closeMenu(); startArena() })
   } else if (t === 'craft') {
     h('Tu inventario'); const d0 = document.createElement('div'); d0.style.cssText = 'font:16px Arial'; d0.textContent = Object.entries(SAVE.inv).map(([k, v]) => (INV_NAMES[k] || '') + ' ' + k + ': ' + v).join('   '); B.appendChild(d0);
     h('Crafteo'); const g3 = grid(); RECIPES.forEach((r, i) => card(g3, r.n, r.d + ' · ' + Object.entries(r.c).map(([k, v]) => v + ' ' + k).join(', '), false, () => { if (craft(i)) showTab('craft') }));
@@ -210,6 +228,7 @@ function showTab(t) {
   } else if (t === 'set') {
     h('Gráficos'); let g = grid(); ['Bajo (rápido)', 'Medio', 'Alto'].forEach((n, i) => card(g, n, 'Distancia de dibujado ' + (2 + i) + ' bloques', SAVE.quality === i, () => { SAVE.quality = i; W.R = 2 + i; resize(); showTab('set') }));
     h('IA de los NPC'); g = grid(); card(g, SAVE.ai ? 'IA en línea: ACTIVADA' : 'IA en línea: apagada', 'Usa una API de texto gratuita (Pollinations). Solo envía el texto del diálogo del NPC. Si no hay internet usa respuestas locales.', SAVE.ai, () => { SAVE.ai = SAVE.ai ? 0 : 1; showTab('set') });
+    h('Voz'); g = grid(); card(g, SAVE.tts ? 'Voz de NPC y diario: ACTIVADA' : 'Voz: apagada', 'Lee en voz alta el diario y las respuestas de los NPC (si el dispositivo tiene síntesis de voz).', SAVE.tts, () => { SAVE.tts = SAVE.tts ? 0 : 1; showTab('set') });
     h('Volumen'); g = grid(); [.2, .5, .8, 1].forEach(v => card(g, Math.round(v * 100) + '%', '', SAVE.vol === v, () => { SAVE.vol = v; auInit(); showTab('set') }));
     h('Mundo'); g = grid(); card(g, '🎲 Nuevo mundo (otra semilla)', 'Genera una ciudad infinita distinta y borra la destrucción.', false, () => { SAVE.seed = ri(1, 99999); G.destroyed.clear(); G.dmg.clear(); save(); toast('Semilla ' + SAVE.seed, 1.2) }); card(g, '🗑 Borrar partida', 'Dinero, coches y mejoras.', false, () => { localStorage.removeItem('caos3d'); location.reload() })
   } else {
@@ -251,7 +270,7 @@ function startAmbush() {
     const v = i === 0 && SAVE.lvl >= 2 ? 'brute' : i === 1 && SAVE.lvl >= 3 ? 'sniper' : i % 4 === 2 ? 'runner' : 'gang';
     spawnRing(26, 48, (x, z) => { const nd = nearestNode(x, z), cc = G.chunks.get(nd.cx + ',' + nd.cz); if (!cc || cc.kind === 0 || cc.kind === 7) return false; const p = new Ped(nd.cx * P + RW + 2, nd.cz * P + RW + 2, true, v); p.aggro = true; p.amb = true; list.push(p); return true })
   }
-  if (!list.length) return; FUN.amb = { left: list.length, n: list.length, t: 80 }; G.heat = Math.max(G.heat, 10); sfx('alarm'); toast('⚠ ¡EMBOSCADA! ' + list.length + ' enemigos', 2.2)
+  if (!list.length) return; const gi = ri(0, 4); FUN.amb = { left: list.length, n: list.length, t: 80, gang: gi }; speak('Emboscada de ' + GANGS[gi][0], .8); G.heat = Math.max(G.heat, 10); sfx('alarm'); toast('⚠ ¡' + GANGS[gi][0].toUpperCase() + ' TE EMBOSCA! ' + list.length + ' enemigos', 2.4)
 }
 function startTruck() {
   if (FUN.truck && !FUN.truck.dead) return;
@@ -260,12 +279,12 @@ function startTruck() {
   if (FUN.truck) { toast('💰 ¡CAMIÓN BLINDADO! Sigue el punto dorado', 2.4); sfx('alarm') }
 }
 function startBoss() {
-  if (G.bosses.some(b => !b.dead && b.kind !== 'creeper')) return; const L = SAVE.lvl, k = L >= 6 && Math.random() < .5 ? 'dragon' : L >= 3 && Math.random() < .6 ? 'wither' : 'golem', f = CAM.fwd();
+  if (G.bosses.some(b => !b.dead && b.kind !== 'creeper')) return; const L = SAVE.lvl, k = L >= 4 && Math.random() < .3 ? 'segador' : L >= 6 && Math.random() < .5 ? 'dragon' : L >= 3 && Math.random() < .6 ? 'wither' : 'golem', f = CAM.fwd();
   const b = new Boss(k, player.x + f.x * 40, player.z + f.z * 40); FUN.boss = b; sfx('roar'); toast('☠ ¡JEFE: ' + b.nm.toUpperCase() + '!', 2.6)
 }
 function adventure(dt) {
   if (ST.mission || EV.cur) return;
-  if (FUN.amb) { FUN.amb.t -= dt; if (FUN.amb.left <= 0 || FUN.amb.t <= 0) { const a = FUN.amb; FUN.amb = null; if (a.left <= 0) { const pay = 300 + a.n * 140; G.hooks.addMoney(pay, ''); addXP(60 + a.n * 20); track('ambush'); toast('✅ EMBOSCADA SUPERADA +$' + pay, 2.2); sfx('level'); new Pickup(player.x + 2, player.z + 2, 0, randPU()) } else toast('Los pandilleros se dispersan', 1.6) } return }
+  if (FUN.amb) { FUN.amb.t -= dt; if (FUN.amb.left <= 0 || FUN.amb.t <= 0) { const a = FUN.amb; FUN.amb = null; if (a.left <= 0) { const pay = 300 + a.n * 140; G.hooks.addMoney(pay, ''); addXP(60 + a.n * 20); track('ambush'); gangWin(a.gang); toast('✅ EMBOSCADA SUPERADA +$' + pay, 2.2); sfx('level'); new Pickup(player.x + 2, player.z + 2, 0, randPU()) } else toast('Los pandilleros se dispersan', 1.6) } return }
   FUN.nextAmb -= dt; FUN.nextTruck -= dt; FUN.nextBoss -= dt;
   if (FUN.nextBoss <= 0) { FUN.nextBoss = rand(170, 240); startBoss() } else if (FUN.nextAmb <= 0) { FUN.nextAmb = rand(55, 95); startAmbush() } else if (FUN.nextTruck <= 0) { FUN.nextTruck = rand(110, 170); startTruck() }
 }
@@ -285,7 +304,7 @@ function hud(dt) {
   const v = player.veh; $('speed').innerHTML = v ? Math.round(v.speed * 3.6) + '<small> km/h</small>' : ''; $('nit').style.display = v ? 'block' : 'none'; if (v) $('nit').firstChild.style.width = clamp(v.nitE / (100 + (SAVE.nitro - 1) * 40) * 100, 0, 100) + '%';
   $('camname').style.display = 'block'; $('camname').textContent = clockText(); $('wep').style.display = 'block'; $('wep').textContent = (player.veh && player.veh.S.tank ? 'Cañón' : WN[player.weapon]) + ' ' + buffText() + '  ' + Object.entries(SAVE.inv).filter(([k, v]) => v > 0).map(([k, v]) => (INV_NAMES[k] || k) + v).join(' ');
   $('lvl').textContent = 'Nv ' + SAVE.lvl; $('xp').firstChild.style.width = clamp(SAVE.xp / xpNeed(SAVE.lvl) * 100, 0, 100) + '%'; const cb = $('combo'); if (FUN.combo >= 2) { cb.style.display = 'block'; cb.textContent = '🔥 COMBO x' + FUN.combo } else cb.style.display = 'none';
-  setH('chal', FUN.amb ? '⚠ Emboscada: quedan ' + Math.max(0, FUN.amb.left) + ' · ' + Math.ceil(FUN.amb.t) + 's' : SAVE.chal.map(chalText).join('<br>')); const ms = $('mission'); const mt = missionText() || EV.hud || promptText(); ms.style.display = mt ? 'block' : 'none'; ms.textContent = mt;
+  setH('chal', ST.mode === 'survivors' ? svText() : MIX.arena ? '🏟 Arena: quedan ' + MIX.arena.left + ' · ' + Math.ceil(MIX.arena.t) + 's' : FUN.amb ? '⚠ Emboscada: quedan ' + Math.max(0, FUN.amb.left) + ' · ' + Math.ceil(FUN.amb.t) + 's' : SAVE.chal.map(chalText).join('<br>')); const ms = $('mission'); const mt = missionText() || EV.hud || promptText(); ms.style.display = mt ? 'block' : 'none'; ms.textContent = mt;
   const bs = G.bosses.filter(b => !b.dead && b.kind !== 'creeper'); setH('bosses', bs.map(b => `<div>${b.nm}</div><div class="bar"><i style="width:${Math.max(0, b.hp / b.max * 100)}%"></i></div>`).join(''));
   setH('feed', ST.feed.map(f => `<div>${f.t}</div>`).join('')); for (const f of ST.feed) f.d -= dt; ST.feed = ST.feed.filter(f => f.d > 0);
   $('cross').style.display = (!player.veh && ST.camMode < 3) || (ST.camMode === 2) ? 'block' : 'none'; if (ST.toastT > 0) { ST.toastT -= dt; if (ST.toastT <= 0) $('toast').style.opacity = 0 }
@@ -317,12 +336,12 @@ function update(raw) {
   const v = player.veh; if (v && Math.abs(v.vl) > 4 && v.speed > 14 && v.y < .1) { ST.drift += Math.abs(v.vl) * raw * 3.5; ST.driftT = 0 } else if (ST.drift > 0) { ST.driftT += raw; if (ST.driftT > .9) { const pay = Math.floor(ST.drift * 1.2); if (pay >= 25) { G.hooks.addMoney(pay, 'DERRAPE +$' + pay); track('drift', pay); addXP(pay / 10) } ST.drift = 0 } }
   let b = null, bd = 4.5; for (const p of G.peds) if (!p.dead && !p.hostile) { const d = Math.hypot(p.x - player.x, p.z - player.z); if (d < bd) { bd = d; b = p } } ST.nearPed = player.veh ? null : b;
   for (const p of G.peds) if (!p.dead && Math.random() < raw * .02 && p.state === 'walk' && !p.bub && Math.hypot(p.x - player.x, p.z - player.z) < 14) { if (p.mem.length && Math.random() < .5) p.say(p.mem[p.mem.length - 1].replace('el jugador me ', 'Ese tipo me ').replace('vi ', 'Vi ')) }
-  updateEvents(raw, ST.started && !ST.mission && ST.mode !== 'maxpain' && !FUN.amb); updateFun(raw); updatePops(raw); updateCam(raw); if (frameN % 3 === 0) hud(raw * 3); if (frameN % 120 === 0) save(); frameN++
+  updateEvents(raw, ST.started && !ST.mission && ST.mode !== 'maxpain' && !FUN.amb); updateFun(raw); updatePops(raw); if (ST.started) updateMix(raw, ST.mode); if (!player.dead && perk('regen')) player.hp = Math.min(100, player.hp + perk('regen') * 1.5 * raw); if (MIX.pend > 0 && !player.dead && !ST.wasted) openPerk(); updateCam(raw); if (frameN % 3 === 0) hud(raw * 3); if (frameN % 120 === 0) save(); frameN++
 }
 function frame(now) { const raw = Math.min(.05, (now - last) / 1000); last = now; if (!ST.paused) update(raw); else if (ST.talkPed) { updateCam(raw) } renderer.render(scene, cam); requestAnimationFrame(frame) }
 W.R = 2 + SAVE.quality; resize(); applyTheme(SAVE.theme); applyCamEnv(); player.weapon = 'pistol'; initEvents({ fwd: () => CAM.fwd(), say: (s, d) => toast(s, d || 2.2), money: n => G.hooks.addMoney(n, ''), canvas: cv, overlay: $('psy') });
-initSystems({ scene, toast, feed }); FUN.ctx = { toast, feed }; recalc(); initChallenges();
+initSystems({ scene, toast, feed }); FUN.ctx = { toast, feed }; FUN.ctx.levelUp = () => { MIX.pend++; checkLore() }; MIX.ctx = { toast, feed, spawnRing, startEvent, startBoss }; MIX.scene = scene; recalc(); initChallenges();
 document.addEventListener('visibilitychange', () => { if (document.hidden && ST.started && !ST.paused) { openMenu('play'); save() } });
-window.__caos = { FUN, startAmbush, startTruck, startBoss, addXP, track, harvest: (typeof harvest !== "undefined" ? harvest : null), nearRes, nearWater, SYS, G, ST, player, startGame, CAM, SAVE, EV, startEvent, RUST, setCam: m => { ST.camMode = m; applyCamEnv() }, Boss, Vehicle, Ped, explode, update };
+window.__caos = { MIX, startArena, takePerk, FUN, startAmbush, startTruck, startBoss, addXP, track, harvest: (typeof harvest !== "undefined" ? harvest : null), nearRes, nearWater, SYS, G, ST, player, startGame, CAM, SAVE, EV, startEvent, RUST, setCam: m => { ST.camMode = m; applyCamEnv() }, Boss, Vehicle, Ped, explode, update };
 requestAnimationFrame(frame);
 (async () => { await initRust(); const q = new URLSearchParams(location.hash.replace(/^#auto&?/, '')); if (q.get('theme')) SAVE.theme = q.get('theme'); if (q.get('mode')) SAVE.mode = q.get('mode'); ST.mode = SAVE.mode; startGame(); if (q.get('cam')) window.__caos.setCam(+q.get('cam')); if (q.get('ev')) startEvent(q.get('ev')); if (location.hash.startsWith('#auto')) setTimeout(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'w' })), 300) })();
