@@ -11,7 +11,7 @@ export const hash = (x, z, s = 0) => { let h = (x * 374761393 + z * 668265263 + 
 const cc = {};
 export const col = s => typeof s === 'string' ? (cc[s] || (cc[s] = new THREE.Color(s))) : s;
 
-export const G = { hooks: {}, vehicles: [], peds: [], bosses: [], projs: [], pickups: [], destroyed: new Set(), dmg: new Map(), chunks: new Map(), heat: 0, shake: 0, timeScale: 1, theme: null, t: 0, player: null };
+export const G = { diff: 1, grav: 1, hooks: {}, vehicles: [], peds: [], bosses: [], projs: [], pickups: [], destroyed: new Set(), dmg: new Map(), chunks: new Map(), heat: 0, shake: 0, timeScale: 1, theme: null, t: 0, player: null };
 
 export const THEMES = {
   gta6: { name: 'GTA VI · Leonida', emoji: '🌴', desc: 'Atardecer tropical, torres de cristal, palmeras y neón.', sky: ['#1b0b3a', '#ff4f8b', '#ffb347'], fog: '#ff9a8a', fogD: .0035, ground: '#7d8a72', road: '#2d2d36', walk: '#cfc8bb', line: '#f5e04b', pal: ['#7fd6ea', '#f7a1c4', '#b8a5e3', '#ffd89a', '#8fd3c8', '#e6e6ea'], tex: 'glass', hMin: 8, hMax: 75, wMin: 11, wMax: 15, bP: .82, tree: 'palm', treeP: .55, hemi: ['#ffc4a8', '#4a2f5e'], hemiI: .95, sun: '#ffcf9a', sunI: 1.1, sunDir: [-.5, .4, -.6], neon: .5, traffic: 1, peds: 1, scale: [0, 3, 7, 10] },
@@ -26,13 +26,18 @@ export const MODES = {
   missions: { name: 'Misiones', desc: 'Entregas, carreras y trabajos sin parar.' },
   race: { name: 'Carreras (NFS)', desc: 'Carreras callejeras seguidas, tráfico denso y nitro.' },
   chaos: { name: 'Caos total', desc: 'Wither, dragón, creepers y meteoros cada rato.' },
+  aventura: { name: 'Aventura', desc: 'Todo mezclado: emboscadas, camiones blindados, jefes, sucesos, retos y nivel que sube la dificultad.' },
   glitch: { name: 'Fallos controlados', desc: 'El mundo se rompe a ratos: coches que rebotan, tiempo lento, gravedad rara. Un fallo cada 14–22 s.' },
   maxpain: { name: 'Max Pain', desc: 'Pandilleros te atacan, tiempo bala recarga al matar.' }
 };
-const def = { inv: { madera: 0, piedra: 0, hierro: 0, pescado: 0, carne: 0 }, pet: 0, money: 500, cars: ['sport'], car: 'sport', nitro: 1, armor: 0, weapons: { pistol: 1, rocket: 0, mini: 0 }, theme: 'gta6', mode: 'free', quality: 2, seed: 1337, ai: 1, vol: .6, stats: { destroyed: 0, earned: 0 } };
+const def = { inv: { madera: 0, piedra: 0, hierro: 0, pescado: 0, carne: 0 }, pet: 0, money: 500, cars: ['sport'], car: 'sport', nitro: 1, armor: 0, weapons: { pistol: 1, rocket: 0, mini: 0 }, theme: 'gta6', mode: 'free', quality: 2, seed: 1337, ai: 0, vol: .6, lvl: 1, xp: 0, chal: [], stats: { destroyed: 0, earned: 0, kills: 0, bosses: 0 } };
+if (matchMedia('(pointer:coarse)').matches) def.quality = 1;
 let stored = {}; try { stored = JSON.parse(localStorage.getItem('caos3d') || '{}') } catch (e) { }
 export const SAVE = Object.assign(def, stored);
-if (SAVE.v !== 3) { SAVE.v = 3; SAVE.theme = 'mc'; SAVE.mode = 'free' }
+for (const k of ['inv', 'weapons', 'stats']) SAVE[k] = Object.assign({}, { inv: def.inv, weapons: def.weapons, stats: def.stats }[k], stored[k] || {});
+for (const k of Object.keys(SAVE.inv)) if (!(SAVE.inv[k] >= 0)) SAVE.inv[k] = 0;
+if (!(SAVE.money >= 0)) SAVE.money = 500; if (!Array.isArray(SAVE.cars) || !SAVE.cars.length) SAVE.cars = ['sport']; if (!SAVE.cars.includes(SAVE.car)) SAVE.car = SAVE.cars[0]; if (!THEMES[SAVE.theme]) SAVE.theme = 'mc'; if (!MODES[SAVE.mode]) SAVE.mode = 'aventura'; if (!Array.isArray(SAVE.chal)) SAVE.chal = [];
+if (SAVE.v !== 4) { SAVE.v = 4; if (SAVE.mode === 'free') SAVE.mode = 'aventura'; SAVE.ai = 0 }
 export const save = () => { try { localStorage.setItem('caos3d', JSON.stringify(SAVE)) } catch (e) { } };
 
 /* ---------- audio ---------- */
@@ -59,6 +64,12 @@ export function sfx(k, v = 1) {
     case 'horn': tone(330, .35, 'square', .1 * v); tone(415, .35, 'square', .1 * v); break;
     case 'hiss': noise(.6, 5000, v * .25); break;
     case 'bt': tone(90, .6, 'sine', .3 * v, 40); break;
+    case 'level': [523, 659, 784, 1047].forEach((f, i) => tone(f, .25, 'triangle', .12 * v, 0, i * .1)); break;
+    case 'combo': tone(700, .06, 'square', .06 * v); tone(1050, .1, 'square', .06 * v, 0, .05); break;
+    case 'alarm': for (let i = 0; i < 4; i++) tone(i % 2 ? 520 : 780, .18, 'sawtooth', .09 * v, 0, i * .2); break;
+    case 'power': tone(400, .3, 'triangle', .12 * v, 1200); break;
+    case 'tick': tone(1500, .03, 'square', .04 * v); break;
+    case 'roar': noise(1.2, 400, v * .6); tone(60, 1.1, 'sawtooth', v * .25, 30); break;
     case 'ok': tone(660, .08, 'triangle', .1 * v); tone(990, .12, 'triangle', .1 * v, 0, .07); break;
   }
 }

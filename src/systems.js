@@ -1,6 +1,7 @@
 import { THREE, G, P, SAVE, save, rand, clamp, lerp, col, sfx } from './core.js';
 import { W, nearBuildings, chunkAt, pushOut } from './world.js';
 import { player } from './actors.js';
+import { track, addXP } from './fun.js';
 
 // Fase 1 (día/noche, atracos) y fase 2 (recursos, crafteo, pesca, mascota).
 export const SYS = { robbing: null, heist: null, fish: null, pet: null, skyT: -9, scene: null, toast: () => { }, feed: () => { } };
@@ -55,13 +56,13 @@ export function updateRob(dt) {
   if (r) {
     const d = edgeDist(r.b);
     if (d > 4 || r.b.dead) { SYS.robbing = null; SYS.toast('Te fuiste: atraco cancelado', 1.4) }
-    else { r.t -= dt; if (r.t <= 0) { const pay = 150 + Math.round(Math.random() * 350); G.robbed.add(r.b.id); G.heat += 15; SYS.robbing = null; G.hooks.addMoney(pay, 'Tienda robada +$' + pay) } }
+    else { r.t -= dt; if (r.t <= 0) { const pay = 150 + Math.round(Math.random() * 350); G.robbed.add(r.b.id); G.heat += 15; SYS.robbing = null; track('rob'); addXP(40); G.hooks.addMoney(pay, 'Tienda robada +$' + pay) } }
   }
   const h = SYS.heist;
   if (h) {
     const b = h.b, d = Math.hypot(player.x - b.x, player.z - b.z);
     if (d > b.hw + 8 || b.dead) { SYS.heist = null; SYS.toast('Asalto cancelado', 1.4) }
-    else { h.t -= dt; G.heat += 4 * dt; if (h.t <= 0) { const pay = 3000 + Math.round(Math.random() * 3000); G.robbed.add(b.id); G.heat += 40; SYS.heist = null; G.hooks.addMoney(pay, 'Banco +$' + pay); SYS.toast('💰 BANCO ASALTADO +$' + pay, 2.5) } }
+    else { h.t -= dt; G.heat += 4 * dt; if (h.t <= 0) { const pay = 3000 + Math.round(Math.random() * 3000); G.robbed.add(b.id); G.heat += 40; SYS.heist = null; track('rob'); addXP(200); G.hooks.addMoney(pay, 'Banco +$' + pay); SYS.toast('💰 BANCO ASALTADO +$' + pay, 2.5) } }
   }
 }
 
@@ -79,7 +80,7 @@ export function harvest(p) {
   p.cd = G.t + 25; let msg;
   if (p.t === 'tree') { const n = 1 + Math.floor(Math.random() * 3); SAVE.inv.madera += n; msg = '🪵 +' + n + ' madera' }
   else { const n = 1 + Math.floor(Math.random() * 2); SAVE.inv.piedra += n; msg = '🪨 +' + n + ' piedra'; if (Math.random() < .3) { SAVE.inv.hierro += 1; msg += ' · ⛓ +1 hierro' } }
-  save(); sfx('ok'); SYS.feed(msg)
+  track('res'); addXP(4); save(); sfx('ok'); SYS.feed(msg)
 }
 
 /* ---------- pesca ---------- */
@@ -92,7 +93,7 @@ export function updateFish(dt) {
   const f = SYS.fish; if (!f) return;
   if (!nearWater()) { SYS.fish = null; SYS.toast('Te alejaste del agua', 1); return }
   f.t -= dt;
-  if (f.t <= 0) { SYS.fish = null; if (Math.random() < .2) { SYS.toast('🥾 Solo sacaste una bota', 1.5); return } SAVE.inv.pescado += 1; save(); sfx('cash', .3); SYS.toast('🐟 ¡Pescado!', 1.5) }
+  if (f.t <= 0) { SYS.fish = null; if (Math.random() < .2) { SYS.toast('🥾 Solo sacaste una bota', 1.5); return } SAVE.inv.pescado += 1; track('fish'); addXP(15); save(); sfx('cash', .3); SYS.toast('🐟 ¡Pescado!', 1.5) }
 }
 
 /* ---------- mascota (perro) ---------- */
