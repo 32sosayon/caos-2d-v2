@@ -71,7 +71,8 @@ export function applyTheme(key) {
   W.sun.color.set(T.sun); W.sun.intensity = T.sunI; W.sun.position.set(...T.sunDir.map(v => v * 200));
   const pa = W.sky.geometry.attributes.position, ca = W.sky.geometry.attributes.color, c0 = col(T.sky[0]), c1 = col(T.sky[1]), c2 = col(T.sky[2]), tmp = new THREE.Color();
   for (let i = 0; i < pa.count; i++) { const y = pa.getY(i) / 1500; if (y > 0) tmp.copy(c1).lerp(c0, Math.pow(y, .6)); else tmp.copy(c1).lerp(c2, Math.min(1, -y * 4 + .3)); ca.setXYZ(i, tmp.r, tmp.g, tmp.b) } ca.needsUpdate = true;
-  if (W.matB) { W.matB.map.dispose(); W.matB.dispose() } W.matB = new THREE.MeshLambertMaterial({ map: genTex(T.tex), vertexColors: true });
+  if (W.matB) W.matB.dispose(); W.matB = new THREE.MeshLambertMaterial({ map: FAC[key] ? tex(FAC[key]) : genTex(T.tex), vertexColors: true }); WMAT = null;
+  if (RUST.ok) RUST.ex.set_map(MAPID[key] ?? 0, SAVE.seed >>> 0);
   for (const k of [...G.chunks.keys()]) unloadChunk(k);
 }
 import { THEMES } from './core.js';
@@ -97,26 +98,63 @@ function makeBuilding(ch, id, lx, lz, w, d, h, color, neon) {
   if (h > 35) { const an = new THREE.Mesh(new THREE.BoxGeometry(.3, 6, .3), new THREE.MeshBasicMaterial({ color: '#888' })); an.position.y = h / 2 + 3; m.add(an); const tip = new THREE.Mesh(new THREE.BoxGeometry(.6, .6, .6), new THREE.MeshBasicMaterial({ color: '#ff2020' })); tip.position.y = h / 2 + 6; m.add(tip) }
   ch.group.add(m); ch.b.push({ id, mesh: m, x: lx, z: lz, hw: w / 2, hd: d / 2, h0: h, hf, hp: hp0 * hf, hp0, color, ch })
 }
-/* ---------- núcleo en Rust (WebAssembly) ---------- */
+/* ---------- planificador Rust (WebAssembly) + texturas CC0 ---------- */
 export const RUST = { ok: false, ex: null };
 export async function initRust() {
-  try { const r = await fetch('core.wasm'); if (!r.ok) return; const { instance } = await WebAssembly.instantiate(await r.arrayBuffer(), {}); RUST.ex = instance.exports; RUST.ok = typeof RUST.ex.gen_chunk === 'function' } catch (e) { RUST.ok = false }
-}
-function rustParams() {
-  const T = G.theme, p = new Float32Array(RUST.ex.memory.buffer, RUST.ex.params_ptr(), 64); const put = (i, hex) => { const c = col(hex); p[i] = c.r; p[i + 1] = c.g; p[i + 2] = c.b };
-  put(0, T.ground); put(3, T.road); put(6, T.walk); put(9, T.line); p[12] = T.hMin; p[13] = T.hMax; p[14] = T.wMin; p[15] = T.wMax; p[16] = T.bP; p[17] = { palm: 0, cactus: 1, voxel: 2, bare: 3 }[T.tree] ?? 2; p[18] = T.treeP; p[19] = T.neon; p[20] = Math.min(8, T.pal.length); T.pal.slice(0, 8).forEach((c, i) => put(24 + i * 3, c))
+  try { const r = await fetch('core.wasm'); if (!r.ok) return; const { instance } = await WebAssembly.instantiate(await r.arrayBuffer(), {}); RUST.ex = instance.exports; RUST.ok = typeof RUST.ex.plan_chunk === 'function' && typeof RUST.ex.set_map === 'function' } catch (e) { RUST.ok = false }
 }
 export const rustReady = () => RUST.ok;
-function genChunkRust(cx, cz) {
-  const ex = RUST.ex, key = ckey(cx, cz); rustParams(); ex.gen_chunk(cx, cz, SAVE.seed >>> 0);
-  const mem = ex.memory.buffer, F = (ptr, n) => new Float32Array(mem, ptr, n).slice(), grp = new THREE.Group(), ch = { key, cx, cz, group: grp, b: [], meshes: [], rubble: [] };
-  const mk = (pre, mat) => { const n = ex[pre + '_pos_len'](); if (!n) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(F(ex[pre + '_pos_ptr'](), n), 3)); g.setAttribute('normal', new THREE.BufferAttribute(F(ex[pre + '_nor_ptr'](), n), 3)); g.setAttribute('color', new THREE.BufferAttribute(F(ex[pre + '_col_ptr'](), n), 3)); const il = ex[pre + '_idx_len'](); g.setIndex(new THREE.BufferAttribute(new Uint32Array(mem, ex[pre + '_idx_ptr'](), il).slice(), 1)); const m = new THREE.Mesh(g, mat); grp.add(m); ch.meshes.push(m) };
-  mk('a', W.matS); mk('g', W.matG);
-  const bl = ex.bld_len(), bf = F(ex.bld_ptr(), bl);
-  for (let i = 0; i < bl; i += 10) makeBuilding(ch, cx + ',' + cz + ',' + bf[i + 8], bf[i], bf[i + 1], bf[i + 2], bf[i + 3], bf[i + 4], new THREE.Color(bf[i + 5], bf[i + 6], bf[i + 7]), bf[i + 9] > 0);
+const MAPID = { mc: 0, vice: 1, sa: 2, gta6: 3, nfs: 3, noir: 3 };
+const FAC = { vice: 'white_stucco', sa: 'white_stucco', gta6: 'concrete_tile_facade' };
+const GROUNDT = ['leafy_grass', 'coast_sand_01', 'dirt', 'snow_01', 'concrete_pavement'];
+const TL = new THREE.TextureLoader(), TX = {}, GM = {}; let WMAT = null;
+export function tex(name) { if (!TX[name]) { const t = TL.load('tex/' + name + '.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; TX[name] = t } return TX[name] }
+const shared = m => { m.userData.shared = true; return m };
+function gmat(i) { return GM[i] || (GM[i] = shared(new THREE.MeshLambertMaterial({ map: tex(GROUNDT[i] || GROUNDT[0]) }))) }
+function wmat() { return WMAT || (WMAT = shared(new THREE.MeshLambertMaterial({ color: '#2f7fd0' }))) }
+function planeAt(x0, z0, size, y, rep) {
+  const g = new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2).translate(x0 + size / 2, y, z0 + size / 2);
+  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * rep, uv.getY(i) * rep); return g
+}
+const CITYK = [1, 8, 14, 15];
+function genChunkPlan(cx, cz) {
+  const ex = RUST.ex, key = ckey(cx, cz); ex.plan_chunk(cx, cz);
+  const n = ex.out_len(), A = new Float32Array(ex.memory.buffer, ex.out_ptr(), n).slice();
+  const kind = A[0], roads = A[1], ground = A[2], T = G.theme, ox = cx * P, oz = cz * P, r = rng((hash(cx, cz, SAVE.seed) * 4294967296) | 0);
+  const S = new Builder(), Gl = new Builder(), grp = new THREE.Group(), ch = { key, cx, cz, kind, group: grp, b: [], meshes: [], rubble: [] };
+  if (kind === 0 || kind === 10) grp.add(new THREE.Mesh(planeAt(ox, oz, P, -.6, 1), wmat()));
+  else grp.add(new THREE.Mesh(planeAt(ox, oz, P, .01, 4), gmat(ground)));
+  if (roads & 1) S.box(ox + P / 2, .03, oz + RW / 2, P, .06, RW, T.road);
+  if (roads & 2) S.box(ox + RW / 2, .03, oz + P / 2, RW, .06, P, T.road);
+  for (let t = RW + 1; t < P - 1; t += 6) { if (roads & 1) S.box(ox + t + 1.5, .07, oz + RW / 2, 3, .02, .3, T.line); if (roads & 2) S.box(ox + RW / 2, .07, oz + t + 1.5, .3, .02, 3, T.line) }
+  if (CITYK.includes(kind)) S.box(ox + RW + (P - RW) / 2, .1, oz + RW + (P - RW) / 2, P - RW, .2, P - RW, T.walk);
+  for (let i = 8; i + 9 < n; i += 10) {
+    const t = A[i], x = A[i + 1], z = A[i + 2], w = A[i + 3], d = A[i + 4], h = A[i + 5], v = A[i + 6], rot = A[i + 7], c = A[i + 8], lot = A[i + 9];
+    const pc = T.pal[Math.floor(c) % T.pal.length], uid = key + ',' + lot;
+    if (t === 1) makeBuilding(ch, uid, x, z, w, d, h, pc, rot > .5);
+    else if (t === 7) makeBuilding(ch, key + ',c' + i, x, z, w, d, h, pc, true);
+    else if (t === 2) {
+      const ww = rot > 1 ? d : w, dd = rot > 1 ? w : d; makeBuilding(ch, uid, x, z, ww, dd, h, pc, false);
+      const b = ch.b[ch.b.length - 1];
+      if (b && b.id === uid) { const roof = new THREE.Mesh(new THREE.BoxGeometry(ww * .92, .9, dd * .92), new THREE.MeshLambertMaterial({ color: '#7a3b2e' })); roof.position.y = b.h0 / 2 + .45; b.mesh.add(roof) }
+    }
+    else if (t === 3) tree(S, T.tree, x, z, r);
+    else if (t === 4) { S.box(x, 3.2, z, .22, 6.4, .22, '#555555'); Gl.box(x, 6.5, z, .9, .3, .9, '#fff4b8') }
+    else if (t === 5) makeBuilding(ch, key + ',m' + i, x, z, w, d, h, v > .5 ? '#e9eef5' : '#7a7e84', false);
+    else if (t === 6) { S.box(x, 1.1, z, .12, 2.2, .12, '#eeeeee'); S.box(x, 2.3, z, 2.6, .25, 2.6, T.pal[Math.floor(v) % T.pal.length]) }
+    else if (t === 9) S.box(x, h / 2, z, w, h, d, '#b5a48a');
+    else if (t === 10) S.box(x, .3, z, .25, .25, .25, ['#ff5fa2', '#ffd23f', '#ffffff', '#b58cff'][Math.floor(v) % 4]);
+    else if (t === 11) S.box(x, .14, z, w, .1, d, v > .5 ? '#e8c24a' : '#7fb04a');
+    else if (t === 12) S.box(x, .13, z, w, .05, d, '#3a3a40');
+  }
+  const ms = S.mesh(W.matS), mg = Gl.mesh(W.matG); grp.add(ms, mg); ch.meshes.push(ms, mg);
   W.scene.add(grp); G.chunks.set(key, ch); return ch
 }
-export function genChunk(cx, cz) { return RUST.ok ? genChunkRust(cx, cz) : genChunkJS(cx, cz) }
+export function genChunk(cx, cz) {
+  if (!RUST.ok) return genChunkJS(cx, cz);
+  try { return genChunkPlan(cx, cz) } catch (e) { console.warn('planificador Rust falló, uso JS', e); return genChunkJS(cx, cz) }
+}
+
 function genChunkJS(cx, cz) {
   const T = G.theme, key = ckey(cx, cz), r = rng((hash(cx, cz, SAVE.seed) * 4294967296) | 0);
   const S = new Builder(), Gl = new Builder(), ox = cx * P, oz = cz * P;
@@ -146,7 +184,7 @@ function addRubble(ch, x, z, w, d) {
 }
 export function unloadChunk(key) {
   const ch = G.chunks.get(key); if (!ch) return; W.scene.remove(ch.group);
-  ch.group.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material !== W.matS && o.material !== W.matG && o.material !== W.matB) o.material.dispose() } }); G.chunks.delete(key)
+  ch.group.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material !== W.matS && o.material !== W.matG && o.material !== W.matB && !o.material.userData.shared) o.material.dispose() } }); G.chunks.delete(key)
 }
 export function updateChunks(px, pz, budget = 2) {
   const cx0 = Math.floor(px / P), cz0 = Math.floor(pz / P), R = W.R; let made = 0; const need = [];
