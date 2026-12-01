@@ -5,6 +5,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Impact,'Arial Black',Arial,sans-serif;color:#fff}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+body.cine canvas#c{filter:contrast(1.08) saturate(.9) sepia(.06)}
 .h{position:fixed;pointer-events:none;text-shadow:0 2px 0 #000,0 0 6px #000}
 #money{left:14px;top:8px;font-size:30px;color:#7dff7d;font-style:italic}
 #kills{left:14px;top:46px;font:14px Arial}
@@ -15,48 +16,76 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #mis{left:50%;top:10px;transform:translateX(-50%);font-size:16px;background:rgba(0,0,0,.55);padding:6px 14px;border-radius:8px;max-width:70vw;text-align:center}
 #toast{left:50%;top:26%;transform:translateX(-50%);font-size:30px;font-style:italic;opacity:0;transition:opacity .25s;text-align:center;width:90vw}
 #prompt{left:50%;bottom:150px;transform:translateX(-50%);font-size:18px;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:8px;display:none}
-#hurt{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 40%,rgba(255,0,0,.6) 100%);opacity:0;transition:opacity .3s}
+#lvl{right:12px;top:182px;font:12px Arial;background:rgba(0,0,0,.5);padding:3px 7px;border-radius:5px}
+#dbg{left:14px;bottom:26px;font:12px monospace;background:rgba(0,0,0,.55);padding:3px 6px;border-radius:4px;display:none}
+body.dbg #dbg{display:block}
+#selftest{left:10px;top:120px;font:12px monospace;white-space:pre;background:rgba(0,0,0,.75);padding:8px;border-radius:6px;display:none;pointer-events:auto}
+#hurt{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 40%,rgba(255,0,0,.6) 100%);opacity:0;transition:opacity .3s;z-index:2}
+#vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 60%,rgba(0,0,0,.4) 100%)}
+body.cine #vig{background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(0,0,0,.7) 100%)}
+#grain{position:fixed;inset:-50%;pointer-events:none;z-index:2;opacity:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E");mix-blend-mode:overlay}
+body.cine #grain{opacity:.16;animation:grain 1s steps(24) infinite}
+@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-4%,3%)}50%{transform:translate(3%,-5%)}75%{transform:translate(-2%,4%)}100%{transform:translate(0,0)}}
+#lbT,#lbB{position:fixed;left:0;right:0;background:#000;z-index:3;display:none;pointer-events:none}
+#lbT{top:0;height:max(0px,calc((100vh - 100vw / 2.39) / 2))}#lbB{bottom:0;height:max(0px,calc((100vh - 100vw / 2.39) / 2))}
+body.cine #lbT,body.cine #lbB{display:block}
 #wasted{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-size:min(14vw,110px);color:#c1121f;background:rgba(0,0,0,.6);font-style:italic;z-index:5}
-#hack{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(8,10,20,.9);border:2px solid #ffd23f;border-radius:14px;padding:16px 22px;display:none;flex-direction:column;align-items:center;gap:8px;z-index:4;font-family:Arial}
+#hack{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(8,10,20,.9);border:2px solid #ffd23f;border-radius:14px;padding:16px 22px;display:none;flex-direction:column;align-items:center;gap:8px;z-index:6;font-family:Arial}
 #hack b{color:#ffd23f;font-size:18px}#hseq span{display:inline-block;font-size:44px;margin:0 6px;color:#666}#hseq .cur{color:#fff;text-shadow:0 0 12px #ffd23f}#hseq .ok{color:#3cff6a}
-#hack .ar{display:inline-block;width:64px;height:56px;line-height:56px;text-align:center;font-size:30px;background:#222a3a;border:2px solid #555;border-radius:10px;margin:4px}
-.pop{position:fixed;display:none;transform:translate(-50%,-50%);font:bold 17px Arial;text-shadow:0 2px 0 #000;pointer-events:none}
-#touch{position:fixed;inset:0;pointer-events:none;z-index:3}
-#joy{position:absolute;left:22px;bottom:22px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);pointer-events:auto}
-#knob{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.5)}
-.tb{position:absolute;width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.5);font:bold 12px Arial;display:flex;align-items:center;justify-content:center;text-align:center;pointer-events:auto;line-height:1.1}
-.tb.on{background:rgba(255,79,163,.75)}
-#credit{left:10px;bottom:4px;font:11px Arial;opacity:.75}
-#back{position:fixed;right:12px;bottom:8px;font:13px Arial;color:#fff;background:rgba(0,0,0,.5);padding:5px 9px;border-radius:6px;text-decoration:none;pointer-events:auto;z-index:4}
+#hack .ar{display:inline-block;width:72px;height:64px;line-height:64px;text-align:center;font-size:32px;background:#222a3a;border:2px solid #555;border-radius:12px;margin:4px;pointer-events:auto}
+.pop{position:fixed;display:none;transform:translate(-50%,-50%);font:bold 17px Arial;text-shadow:0 2px 0 #000;pointer-events:none;z-index:3}
+#touch{position:fixed;inset:0;pointer-events:none;z-index:4;display:none}
+body.touch #touch{display:block}
+#joy{position:absolute;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.35);display:none;pointer-events:none}
+#knob{position:absolute;left:60px;top:60px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.55)}
+.tb{position:absolute;border-radius:50%;background:rgba(0,0,0,.42);border:2px solid rgba(255,255,255,.55);color:#fff;font:bold 13px Arial;display:flex;align-items:center;justify-content:center;text-align:center;pointer-events:auto;line-height:1.05;opacity:.6;transition:opacity .1s,transform .08s}
+.tb.on{background:rgba(255,79,163,.8);opacity:1;transform:scale(.96)}
+#settingsBtn,#cineBtn{position:fixed;top:112px;left:14px;font:13px Arial;background:rgba(0,0,0,.6);color:#fff;border:1px solid #999;border-radius:7px;padding:6px 9px;z-index:6}
+#cineBtn{left:auto;right:12px;top:212px;border-color:#ffd23f}
+#settings{position:fixed;left:14px;top:150px;width:240px;background:rgba(8,10,20,.94);border:1px solid #888;border-radius:10px;padding:12px;font:14px Arial;display:none;z-index:7}
+#settings label{display:flex;justify-content:space-between;align-items:center;margin:8px 0}
+#settings select{font:14px Arial;background:#222;color:#fff;border:1px solid #666;border-radius:5px;padding:3px}
+#settings .note{font-size:11px;color:#aaa;margin-top:6px}
+#credit{left:10px;bottom:4px;font:11px Arial;opacity:.8;z-index:4}
+#back{position:fixed;right:12px;bottom:8px;font:13px Arial;color:#fff;background:rgba(0,0,0,.5);padding:5px 9px;border-radius:6px;text-decoration:none;z-index:4}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px;background:#0b1020;z-index:9}
 </style></head>
 <body>
 <canvas id="c"></canvas>
+<div id="vig"></div><div id="grain"></div><div id="hurt"></div>
+<div id="lbT"></div><div id="lbB"></div>
 <div class="h" id="money">$500</div>
 <div class="h" id="kills">☠ 0 ⚡ 0</div>
 <div class="h" id="bars"><div class="bar" id="hp"><i style="width:100%"></i></div><div class="bar" id="st"><i style="width:100%"></i></div></div>
 <div class="h" id="mis"></div>
 <canvas class="h" id="mini" width="160" height="160"></canvas>
+<div class="h" id="lvl">ALTO</div>
 <div class="h" id="toast"></div>
 <div class="h" id="prompt"></div>
-<div id="hurt"></div>
+<div class="h" id="dbg"></div>
+<pre id="selftest"></pre>
 <div id="wasted">WASTED</div>
 <div id="hack"><b>⚡ SABOTAJE · 7 s</b><div id="hseq"></div><div id="htime" style="font:14px Arial"></div>
   <div><span class="ar" data-a="ArrowUp">↑</span><span class="ar" data-a="ArrowLeft">←</span><span class="ar" data-a="ArrowDown">↓</span><span class="ar" data-a="ArrowRight">→</span></div></div>
-<div class="h" id="credit"></div>
-<div id="touch" style="display:none">
-  <div id="joy"><div id="knob"></div></div>
-  <div class="tb" data-k="j" style="right:110px;bottom:190px;pointer-events:auto">PUÑO<br>J</div>
-  <div class="tb" data-k="k" style="right:20px;bottom:120px;pointer-events:auto">PATADA<br>K</div>
-  <div class="tb" data-k="l" style="right:110px;bottom:60px;pointer-events:auto">BLOQ<br>L</div>
-  <div class="tb" data-k="space" style="right:20px;bottom:210px;pointer-events:auto">ESQUIVA<br>␣</div>
-  <div class="tb" data-k="e" style="right:200px;bottom:20px;pointer-events:auto">ACCIÓN<br>E</div>
-  <div class="tb" data-k="h" style="right:200px;bottom:110px;pointer-events:auto">SABOTEAR<br>H</div>
-  <div class="tb" data-k="shift" style="right:20px;bottom:300px;pointer-events:auto">TURBO<br>⇧</div>
-  <div class="tb" data-k="ctrl" style="right:110px;bottom:270px;pointer-events:auto">FRENO<br>Ctrl</div>
+<button id="settingsBtn">⚙ Ajustes</button>
+<button id="cineBtn">🎬 CINE 24</button>
+<div id="settings">
+  <label>Calidad <select id="qsel"><option value="auto">Automática</option><option value="bajo">BAJO</option><option value="medio">MEDIO</option><option value="alto">ALTO</option></select></label>
+  <label>Modo cine 24 fps <input type="checkbox" id="cinechk"></label>
+  <label>Zurdo (botones a la izquierda) <input type="checkbox" id="zurdo"></label>
+  <label>Vibración <input type="checkbox" id="vib"></label>
+  <label>Mostrar fps/ms <input type="checkbox" id="dbgchk"></label>
+  <div class="note">Automática mide los primeros 90 cuadros y elige BAJO, MEDIO o ALTO. Dentro del nivel se baja la resolución sola si el juego va lento.</div>
 </div>
+<div id="touch">
+  <div id="joy"><div id="knob"></div></div>
+</div>
+<div class="h" id="credit"></div>
 <a id="back" href="../index.html">← Volver</a>
 <div id="loading">Cargando Bajo de Mena…</div>
-<script>if (matchMedia("(pointer:coarse)").matches || location.hash.includes("touch")) document.getElementById("touch").style.display="block";</script>
+<script>
+  if (matchMedia("(pointer:coarse)").matches || location.search.includes("touch")) document.body.classList.add("touch");
+  try { const c = JSON.parse(localStorage.getItem("bajo.cfg") || "{}"); if (c.dbg || location.search.includes("debug")) document.body.classList.add("dbg"); if (c.cine) document.body.classList.add("cine"); } catch (e) { }
+</script>
 <script src="bajo.js"></script>
 </body></html>

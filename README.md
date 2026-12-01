@@ -25,6 +25,15 @@ APK: Releases o `apk/caos-2d-v2.apk`. Versión clásica 2D: `www/classic.html`.
 - Coches en las calles, avioneta para volar y sabotaje de cajas eléctricas (minijuego de flechas) que apaga farolas.
 - Regenerar el mapa: `python tools/build-bajo-map.py osm.json www/bajo/mapa.json` (osm.json = export de Overpass de la zona).
 
+## Versión 10: Bajo de Mena, física y calidad
+- Física a paso fijo de 60 Hz con interpolación visual. Coche con agarre lateral, freno, marcha atrás y choques con impulso. Personaje con salto (coyote time y buffer), aceleración y fricción separadas.
+- Calidad BAJO / MEDIO / ALTO con benchmark inicial (90 cuadros) y escala de resolución dinámica (DRS).
+- **Modo cine 24 fps**: render a 24 fps con física a 60 Hz, letterbox 2.39:1, grano animado, viñeta y cámara más suave.
+- Controles táctiles: joystick flotante analógico, arrastre de cámara con aceleración, 6 botones de 64 px o más, vibración y reset al perder el foco. Opción zurdo.
+- Gráficos: cielo con día, atardecer y noche; ACES; sombras en ALTO; bloom en ALTO; fachadas procedurales con ventanas iluminadas de noche.
+- Autopruebas físicas (caída, frenada, círculo, choque): `?selftest` en la URL.
+- Créditos y licencias en `CREDITS.md`.
+
 ## Compilar
 - Web: `npm run build` (esbuild -> `www/game.js`) y servir `www/`.
 - APK: `.\build-apk.ps1` (JDK 17, Android SDK y keystore propia; la keystore NO está en el repo).
