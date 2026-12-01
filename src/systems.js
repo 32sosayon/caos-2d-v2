@@ -5,7 +5,7 @@ import { track, addXP } from './fun.js';
 
 // Fase 1 (día/noche, atracos) y fase 2 (recursos, crafteo, pesca, mascota).
 export const SYS = { robbing: null, heist: null, fish: null, pet: null, skyT: -9, scene: null, toast: () => { }, feed: () => { } };
-const NIGHT = ['#04061a', '#121a44', '#1c2150'];
+const NIGHT = ['#0a1030', '#243070', '#33397a'];
 export const INV_NAMES = { madera: '🪵', piedra: '🪨', hierro: '⛓', pescado: '🐟', carne: '🍖' };
 
 export function initSystems(o) {
@@ -23,8 +23,8 @@ export function dayNight(dt) {
   G.dayT = ((G.dayT ?? .3) + dt / 360) % 1;
   const a = (G.dayT - .25) * Math.PI * 2, day = clamp(Math.sin(a) * 2.2, 0, 1), T = G.theme;
   if (!T || !W.sun) return;
-  W.sun.intensity = lerp(.15, T.sunI, day); W.hemi.intensity = lerp(.3, T.hemiI, day);
-  if (W.scene && W.scene.fog) W.scene.fog.color.copy(col(T.fog)).lerp(col('#0a0d2a'), 1 - day);
+  W.sun.intensity = lerp(.6, T.sunI, day); W.hemi.intensity = lerp(.8, T.hemiI, day);
+  if (W.scene && W.scene.fog) W.scene.fog.color.copy(col(T.fog)).lerp(col('#1c2358'), 1 - day);
   if (G.t - SYS.skyT > .5) { SYS.skyT = G.t; skyBlend(day, T) }
 }
 function skyBlend(day, T) {

@@ -48,6 +48,7 @@ export function farmSlots() { SAVE.farm = SAVE.farm || []; while (SAVE.farm.leng
 
 /* ---------- portal DMT (Bahía Omega) ---------- */
 function spawnPortal() {
+  return; /* portal DMT/psicodelico retirado a peticion del usuario */
   if (MIX.portal) return; const a = rand(0, 6.28), d = rand(35, 60), g = new THREE.Group();
   for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(3 + i * 1.2, .35, 8, 32), new THREE.MeshBasicMaterial({ color: '#fff' })); r.userData.i = i; g.add(r) }
   g.position.set(player.x + Math.cos(a) * d, 4, player.z + Math.sin(a) * d); MIX.scene.add(g); MIX.portal = { g, t: 70 }; MIX.ctx.toast('🌀 Portal DMT cerca: cruza el anillo', 2.4); sfx('alarm', .5)

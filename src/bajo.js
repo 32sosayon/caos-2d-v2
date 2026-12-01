@@ -592,7 +592,7 @@ function setDay(dt) {
   nightF = 1 - clamp(elev * 3 + .4, 0, 1);
   // sol y ambiente
   const ang = 2 * Math.PI * dayT; sun.position.set(pl.x + Math.cos(ang) * 300, Math.max(40, elev * 400), pl.z + 150); sun.target.position.set(pl.x, 0, pl.z); sun.target.updateMatrixWorld();
-  sun.intensity = 1.6 * dayF + .35 * nightF; sun.color.set(sunset > .05 ? '#ffb070' : nightF > .5 ? '#9fb8ff' : '#fff1d6');
+  sun.intensity = 1.6 * dayF + .9 * nightF; sun.color.set(sunset > .05 ? '#ffb070' : nightF > .5 ? '#9fb8ff' : '#fff1d6');
   hemi.intensity = .5 + .85 * dayF;
   // cielo: día -> atardecer -> noche
   cTop.copy(cDayTop).lerp(cNight, nightF).lerp(cSetTop, sunset * .6);

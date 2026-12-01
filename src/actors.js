@@ -1,4 +1,5 @@
 import { THREE, G, P, RW, SAVE, rand, ri, clamp, lerp, pick, col, sfx, engineSnd, engineOff } from './core.js';
+import { People } from './people.js';
 import { pushOut, nearBuildings, damageBuilding, buildingAtPoint, chunkAt, W as W_ } from './world.js';
 
 export const A = { scene: null, wrecks: [], skidT: 0 };
@@ -74,6 +75,15 @@ export function makeHuman(o) {
     part(u.armL, .22, .08, .24, '#ffd23f', 0, -.7, 0, 1); part(u.armR, .22, .08, .24, '#ffd23f', 0, -.7, 0, 1)
   }
   if (o.bandana) part(u.head, .4, .1, .38, '#c1121f', 0, .1, 0);
+  { // piel con poros + pelo de mechones (people.js)
+    const skHex = '#' + new THREE.Color(o.skin).getHexString(), skM = People.skinMaterial(skHex), skOld = mat(o.skin), hOld = mat(o.hair);
+    g.traverse(m => { if (m.isMesh && m.material === skOld) m.material = skM });
+    if (!o.hero) {
+      u.head.children.forEach(m => { if (m.isMesh && m.material === hOld && m.position.y > .2) m.visible = false });
+      const hr = People.makeHair({ style: People.STYLES[(parseInt(skHex.slice(1), 16) + (parseInt(String(o.hair).slice(1), 16) | 0)) % 5], hair_col: '#' + new THREE.Color(o.hair).getHexString(), hair_len: .35 + ((parseInt(String(o.hair).slice(1), 16) | 0) % 7) / 12, seed: parseInt(String(o.hair).slice(1), 16) | 0 });
+      hr.scale.setScalar(.88); hr.rotation.y = Math.PI; u.head.add(hr)
+    }
+  }
   u.g = g; return u
 }
 export function animHuman(u, t, sp, aim) { const s = Math.sin(t * 9) * sp * .9; u.legL.rotation.x = s; u.legR.rotation.x = -s; u.armL.rotation.x = -s * .8; u.armR.rotation.x = aim ? -1.5 : s * .8 }

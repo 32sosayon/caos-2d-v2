@@ -1,5 +1,7 @@
 import { THREE, G, P, RW, SAVE, save, THEMES, MODES, rand, ri, clamp, lerp, pick, col, auInit, sfx, engineOff, radio } from './core.js';
 import { initWorld, applyTheme, updateChunks, buildingAtPoint, nearBuildings, pushOut, W, initRust, RUST } from './world.js';
+import { cargarMapaCompartido } from './mapa.js';
+import { People } from './people.js';
 import { initEvents, updateEvents, EV, EVENTS, startEvent } from './events.js';
 import { updateGlitch, initSystems, dayNight, updateRob, updateFish, updatePet, spawnPet, nearTarget, nearRes, nearWater, harvest, startRob, startFish, promptText, clockText, SYS, RECIPES, craft, INV_NAMES } from './systems.js';
 import { MIX, speak, LORE, checkLore, PERKS, perk, perkChoices, takePerk, GANGS, turf, owned, gangWin, CROPS, farmSlots, plots, startArena, arenaKill, updateMix, svText, svReset } from './mix.js';
@@ -18,6 +20,7 @@ const touchDev = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in win
 function resize() { renderer.setPixelRatio([.7, 1, Math.min(devicePixelRatio, 1.5)][SAVE.quality] || 1); renderer.setSize(innerWidth, innerHeight, false); pcam.aspect = innerWidth / innerHeight; pcam.updateProjectionMatrix(); setOrtho() }
 let orthoH = 38; function setOrtho() { const a = innerWidth / innerHeight; ocam.left = -orthoH * a; ocam.right = orthoH * a; ocam.top = orthoH; ocam.bottom = -orthoH; ocam.updateProjectionMatrix() }
 addEventListener('resize', resize);
+cargarMapaCompartido(); People.density = .45;
 initWorld(scene); setupShadows(); initActors(scene); player.init();
 const ST = { paused: true, started: false, mode: SAVE.mode, mission: null, myCar: null, lastMission: 0, drift: 0, driftT: 0, driftShown: 0, dirT: 5, spawnT: 0, hudT: 0, wasted: 0, btOn: false, kills: 0, nearPed: null, talkPed: null, feed: [], toastT: 0, camMode: 0, camNames: ['Persecución', 'Lejana', 'Primera persona', '2D desde arriba', 'Isométrica', 'Cine TV', '2D lateral'], radio: false };
 G.input = { x: 0, y: 0 };

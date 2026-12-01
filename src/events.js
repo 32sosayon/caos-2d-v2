@@ -69,7 +69,7 @@ export function updateEvents(dt, enabled) {
   }
   // psicodelia: sube y baja suave
   EV.psy += (EV.target - EV.psy) * Math.min(1, dt * .8); const ps = EV.psy, cv = c.canvas, ov = c.overlay;
-  if (ps > .02) { cv.style.filter = `hue-rotate(${(EV.t * 35) % 360}deg) saturate(${1 + ps * 1.4}) contrast(${1 + ps * .12})`; ov.style.opacity = ps * .45; G.fovAdd = Math.sin(EV.t * 1.3) * 7 * ps; if (W.scene.fog) W.scene.fog.color.setHSL((EV.t * .05) % 1, .6, .55); W.sky.material.color.setHSL((EV.t * .04) % 1, .5, .75); for (const ch of G.chunks.values()) ch.group.scale.y = 1 + .025 * ps * Math.sin(EV.t * 2 + ch.cx + ch.cz) }
+  if (false && ps > .02) { /* efecto psicodelico (hue-rotate/saturate) desactivado a peticion del usuario */ cv.style.filter = `hue-rotate(${(EV.t * 35) % 360}deg) saturate(${1 + ps * 1.4}) contrast(${1 + ps * .12})`; ov.style.opacity = ps * .45; G.fovAdd = Math.sin(EV.t * 1.3) * 7 * ps; if (W.scene.fog) W.scene.fog.color.setHSL((EV.t * .05) % 1, .6, .55); W.sky.material.color.setHSL((EV.t * .04) % 1, .5, .75); for (const ch of G.chunks.values()) ch.group.scale.y = 1 + .025 * ps * Math.sin(EV.t * 2 + ch.cx + ch.cz) }
   else if (EV.wasOn) { cv.style.filter = ''; ov.style.opacity = 0; G.fovAdd = 0; W.sky.material.color.set('#fff'); if (G.theme && W.scene.fog) W.scene.fog.color.set(G.theme.fog); for (const ch of G.chunks.values()) ch.group.scale.y = 1 }
   EV.wasOn = ps > .02
 }
