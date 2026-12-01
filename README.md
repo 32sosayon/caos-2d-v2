@@ -16,6 +16,9 @@ APK: Releases o `apk/caos-2d-v2.apk`. Versión clásica 2D: `www/classic.html`.
 - **Caos Voxel / Leonida:** jefe nuevo El Segador (parpadea y golpea el suelo), Gólem, Wither y Dragón escalan con tu nivel.
 - **Ideas externas:** mejoras roguelike (elige 1 de 3 al subir de nivel u oleada: daño, cadencia, regeneración, imán, codicia, muerte explosiva, vampiro), modo **Oleadas** estilo survivors, granja con cultivos.
 
+## Versión 8
+- **Ciudad Aurora** (secreta, original y generada por código: auroras, torres de cristal y nieve). Huevo de pascua: toca 7 veces el contador de dinero o escribe `aurora` para desbloquearla (+$7777). No usa assets de terceros.
+
 ## Compilar
 - Web: `npm run build` (esbuild -> `www/game.js`) y servir `www/`.
 - APK: `.\build-apk.ps1` (JDK 17, Android SDK y keystore propia; la keystore NO está en el repo).

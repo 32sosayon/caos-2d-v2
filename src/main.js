@@ -188,9 +188,9 @@ function showTab(t) {
   const grid = () => { const g = document.createElement('div'); g.className = 'grid'; B.appendChild(g); return g }; const card = (g, title, desc, on, fn) => { const c = document.createElement('div'); c.className = 'card' + (on ? ' on' : ''); c.innerHTML = `<b>${title}</b><small>${desc}</small>`; c.onclick = fn; g.appendChild(c) };
   const money = document.createElement('div'); money.style.cssText = 'color:#7dff7d;font:bold 18px Arial;margin:6px 0'; money.textContent = '💵 $' + SAVE.money.toLocaleString(); B.appendChild(money);
   if (t === 'play') {
-    const go0 = document.createElement('button'); go0.id = 'go'; go0.className = 'btn'; go0.textContent = '▶ JUGAR'; go0.onclick = () => startGame(); B.appendChild(go0); let g = grid(); for (const [k, v] of Object.entries(THEMES)) card(g, v.emoji + ' ' + v.name.split(' · ')[0], '', SAVE.theme === k, () => { SAVE.theme = k; showTab('play') });
+    const go0 = document.createElement('button'); go0.id = 'go'; go0.className = 'btn'; go0.textContent = '▶ JUGAR'; go0.onclick = () => startGame(); B.appendChild(go0); let g = grid(); for (const [k, v] of Object.entries(THEMES)) if (!v.secret || SAVE.egg) card(g, v.emoji + ' ' + v.name.split(' · ')[0], '', SAVE.theme === k, () => { SAVE.theme = k; showTab('play') });
     g = grid(); for (const [k, v] of Object.entries(MODES)) card(g, v.name, '', ST.mode === k, () => { ST.mode = SAVE.mode = k; showTab('play') });
-    g = grid(); card(g, '🕹 Clásico 2D', '', false, () => { location.href = 'classic.html' });
+    g = grid(); card(g, '🕹 Clásico 2D', '', false, () => { location.href = 'classic.html' }); if (SAVE.egg) card(g, '🥚 Secreto encontrado', 'Ciudad Aurora desbloqueada', true, () => { });
     const go = document.createElement('button'); go.id = 'go'; go.className = 'btn'; go.textContent = ST.started ? '▶ APLICAR Y CONTINUAR' : '▶ JUGAR'; go.onclick = () => startGame(); B.appendChild(go)
   } else if (t === 'granja') {
     h('Granja · ' + plots() + ' parcelas (más con el nivel)'); const gf = grid(), fs = farmSlots(), nowT = SAVE.play || 0;
@@ -341,6 +341,10 @@ function update(raw) {
 function frame(now) { const raw = Math.min(.05, (now - last) / 1000); last = now; if (!ST.paused) update(raw); else if (ST.talkPed) { updateCam(raw) } renderer.render(scene, cam); requestAnimationFrame(frame) }
 W.R = 2 + SAVE.quality; resize(); applyTheme(SAVE.theme); applyCamEnv(); player.weapon = 'pistol'; initEvents({ fwd: () => CAM.fwd(), say: (s, d) => toast(s, d || 2.2), money: n => G.hooks.addMoney(n, ''), canvas: cv, overlay: $('psy') });
 initSystems({ scene, toast, feed }); FUN.ctx = { toast, feed }; FUN.ctx.levelUp = () => { MIX.pend++; checkLore() }; MIX.ctx = { toast, feed, spawnRing, startEvent, startBoss }; MIX.scene = scene; recalc(); initChallenges();
+/* huevo de pascua: toca 7 veces el dinero (o escribe AURORA) para desbloquear la ciudad secreta */
+let eggN = 0, eggT = 0, eggBuf = ''; function egg() { if (SAVE.egg) { toast('Ya encontraste el secreto 🌌', 1.4); return } SAVE.egg = 1; SAVE.money += 7777; save(); sfx('level'); toast('🥚 ¡SECRETO! Ciudad Aurora desbloqueada · +$7777', 3.2); addXP(300) }
+$('money').style.pointerEvents = 'auto'; $('money').addEventListener('pointerdown', () => { const n = performance.now(); eggN = n - eggT < 1200 ? eggN + 1 : 1; eggT = n; if (eggN >= 7) { eggN = 0; egg() } });
+addEventListener('keydown', e => { if (e.key.length === 1) { eggBuf = (eggBuf + e.key.toLowerCase()).slice(-6); if (eggBuf === 'aurora') egg() } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && ST.started && !ST.paused) { openMenu('play'); save() } });
 window.__caos = { MIX, startArena, takePerk, FUN, startAmbush, startTruck, startBoss, addXP, track, harvest: (typeof harvest !== "undefined" ? harvest : null), nearRes, nearWater, SYS, G, ST, player, startGame, CAM, SAVE, EV, startEvent, RUST, setCam: m => { ST.camMode = m; applyCamEnv() }, Boss, Vehicle, Ped, explode, update };
 requestAnimationFrame(frame);
