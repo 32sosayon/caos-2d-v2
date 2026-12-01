@@ -125,7 +125,7 @@ function holdBtn(el, k) {
 function vib(ms) { if (CFG.vib && navigator.vibrate) navigator.vibrate(ms) }
 // Diseño de botones: pulgares en la parte inferior derecha. "zurdo" refleja el lado.
 const LAYOUT = {
-  foot: [['j', 'PUÑO', 84, 26, 40], ['k', 'PATADA', 72, 128, 52], ['l', 'BLOQUEO', 72, 216, 40], ['space', 'ESQUIVA', 64, 26, 150], ['x', 'SALTO', 64, 110, 150], ['e', 'ACCIÓN', 74, 216, 134]],
+  foot: [['j', 'PUÑO', 92, 26, 40], ['e', 'ACCIÓN', 74, 132, 50], ['l', 'BLOQUEO', 72, 26, 146], ['space', 'ESQUIVA', 72, 132, 136]],
   car: [['w', 'ACELERAR', 100, 26, 40], ['s', 'FRENO', 80, 140, 50], ['space', 'MANO', 66, 236, 46], ['e', 'SALIR', 66, 236, 140]],
   plane: [['shift', 'ACELERAR', 92, 26, 40], ['ctrl', 'FRENO', 78, 130, 50], ['e', 'BAJAR', 66, 236, 130]]
 };
@@ -376,6 +376,7 @@ function setupWorld() {
   planeSpot = planeSpot || { x: 0, z: 0 };
   planeM.userData = { x: planeSpot.x, z: planeSpot.z, px: planeSpot.x, pz: planeSpot.z, y: 0, py: 0, vy: 0, v: 0, h: 0, ph: 0, pitch: 0, roll: 0 };
   planeM.position.set(planeSpot.x, 1.2, planeSpot.z);
+  assignDoors(); spawnCivs(); makePortals();
 }
 
 /* ---------- enemigos (pandilleros cuerpo a cuerpo) ---------- */
@@ -445,6 +446,8 @@ function attack(kind) {
     if ((dx * fx + dz * fz) / d < .25) continue;
     hurtEnemy(e, dmg, dx / d, dz / d, kind === 'kick' ? 7 : 2.4);
   }
+  if (!X.inside) for (const c of X.civs) { if (c.dead) continue; const dx = c.x - pl.x, dz = c.z - pl.z, d = Math.hypot(dx, dz); if (d < 2.2 && d > .01 && (dx * fx + dz * fz) / d > .25) { killCiv(c, true); panic(c, pl.x, pl.z) } }
+  for (const b of X.bosses) if (!b.dead && Math.hypot(b.x - pl.x, b.z - pl.z) < 5.5) hitBoss(b, dmg * .6);
   if (pl.combo >= 3 && kind !== 'kick') { pl.combo = 0; popup('¡COMBO!', pl.x, 2.6, pl.z, '#ff8a00') }
 }
 
@@ -597,6 +600,7 @@ function setDay(dt) {
   // cielo: día -> atardecer -> noche
   cTop.copy(cDayTop).lerp(cNight, nightF).lerp(cSetTop, sunset * .6);
   cHor.copy(cDayH).lerp(cNightH, nightF).lerp(cSet, sunset * .8);
+  if (X.theme === 1) { cTop.lerp(new THREE.Color('#2a0a4a'), .5); cHor.lerp(new THREE.Color('#ff3fb0'), .3) } else if (X.theme === 2) { cHor.lerp(new THREE.Color('#ffb347'), .45); cTop.lerp(new THREE.Color('#5a2a4a'), .25) }
   cGnd.copy(cHor).multiplyScalar(.5);
   scene.fog.color.copy(cHor); scene.fog.near = 300 - nightF * 120;
   const pos = sky.geometry.attributes.position, col = sky.geometry.attributes.color;
@@ -649,6 +653,7 @@ function hud(dt) {
   else if (b) pr = 'E: sabotear caja';
   else if (c) pr = 'E: subir al coche';
   else if (Math.hypot(planeM.userData.x - pl.x, planeM.userData.z - pl.z) < 6) pr = 'E: subir a la avioneta';
+  if (!pr || X.inside) pr = extraPrompt() || pr;
   $('prompt').textContent = pr; $('prompt').style.display = pr ? 'block' : 'none';
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0 }
   if (CFG.dbg) $('dbg').textContent = `${fpsNow.toFixed(0)} fps · ${avgMs.toFixed(1)} ms · ${level.toUpperCase()} · px ${pxScale.toFixed(2)} · ${CFG.cine ? 'cine 24' : '60 Hz'}`;
@@ -658,8 +663,10 @@ let fpsNow = 60, fpsN = 0, fpsT = 0;
 
 /* ---------- interacción ---------- */
 function interact() {
+  if (X.inside) { insideInteract(); return }
   if (pl.plane) { if (planeM.userData.v < 8 && planeM.userData.y < 1) { exitVehicle(false); toast('Bajaste de la avioneta') } return }
   if (pl.car) { const c = pl.car; pl.car = null; c.vx = c.vz = 0; pl.x = pl.px = c.x + Math.cos(c.h) * 2.2; pl.z = pl.pz = c.z - Math.sin(c.h) * 2.2; resolve(pl.x, pl.z, .4); sfx.ok(); return }
+  if (extraInteract()) return;
   const b = nearBox(); if (b) { startHack(b); return }
   const p = planeM.userData; if (Math.hypot(p.x - pl.x, p.z - pl.z) < 6 && p.y < 1 && !p.crashed) { pl.plane = true; sfx.ok(); toast('Acelera con Shift · W/S sube y baja · A/D gira'); return }
   const c = nearestCar(3.2); if (c && c.hp > 0) { pl.car = c; pl.vx = pl.vz = 0; sfx.ok(); toast('Conduce: W acelera · S frena · Espacio freno de mano'); }
@@ -667,6 +674,266 @@ function interact() {
 function respawn() {
   pl.dead = false; pl.hp = 100; pl.stam = 100; pl.money = Math.round(pl.money * .9); $('wasted').style.display = 'none';
   const sp = freeRoadNear(SPAWN[1], SPAWN[0]); pl.x = pl.px = sp.x; pl.z = pl.pz = sp.z; pl.car = null; pl.plane = false; pl.vx = pl.vz = 0; toast('Te levantas en el barrio · −10 % dinero', 2.4)
+}
+
+/* ---------- v11: caos (jefes, explosiones), civiles, interiores y portales ---------- */
+const X = { bosses: [], civs: [], shots: [], fires: [], fxs: [], doors: [], portals: [], theme: 0, inside: null, robT: 0, robReg: null, portalCd: 0, sched: [] };
+const OFF = 10000; // interiores a 10 km del mapa: la niebla y la cámara los ocultan del exterior
+const DIFF = 1;
+const debrisM = new THREE.InstancedMesh(new THREE.BoxGeometry(.35, .35, .35), new THREE.MeshLambertMaterial({ color: '#ffffff' }), 200);
+debrisM.count = 0; debrisM.frustumCulled = false; scene.add(debrisM);
+const dbs = [], _dm = new THREE.Matrix4(), _dp = new THREE.Vector3(), _dq = new THREE.Quaternion(), _ds = new THREE.Vector3(), _dc = new THREE.Color();
+const SPH = new THREE.SphereGeometry(1, 10, 8), FIREG = new THREE.CircleGeometry(5, 14).rotateX(-Math.PI / 2);
+function burst(x, y, z, n, col, spd = 9) { for (let i = 0; i < n; i++) { if (dbs.length >= 200) dbs.shift(); dbs.push({ x, y, z, vx: rnd(-spd, spd), vy: rnd(2, spd), vz: rnd(-spd, spd), life: rnd(.8, 2.2), c: col }) } }
+function flash(x, y, z, r) { const m = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({ color: '#ffb040', transparent: true, opacity: .9, depthWrite: false })); m.position.set(x, y, z); m.scale.setScalar(r * .5); scene.add(m); X.fxs.push({ m, t: 0, r }) }
+function updDebris(dt) {
+  for (let i = dbs.length - 1; i >= 0; i--) { const d = dbs[i]; d.life -= dt; if (d.life <= 0) { dbs.splice(i, 1); continue } d.vy -= 18 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; if (d.y < .2) { d.y = .2; d.vy *= -.3; d.vx *= .6; d.vz *= .6 } }
+  let n = 0; for (const d of dbs) { _dp.set(d.x, d.y, d.z); _ds.setScalar(.6 + Math.min(1, d.life)); _dm.compose(_dp, _dq, _ds); debrisM.setMatrixAt(n, _dm); debrisM.setColorAt(n, _dc.set(d.c)); n++ }
+  debrisM.count = n; debrisM.instanceMatrix.needsUpdate = true; if (debrisM.instanceColor) debrisM.instanceColor.needsUpdate = true;
+}
+function updFx(dt) { for (let i = X.fxs.length - 1; i >= 0; i--) { const f = X.fxs[i]; f.t += dt; f.m.scale.setScalar(f.r * (.5 + f.t * 3)); f.m.material.opacity = Math.max(0, .9 - f.t * 2.4); if (f.t > .4) { scene.remove(f.m); X.fxs.splice(i, 1) } } }
+// Explosión: daño por radio, civiles y pandilleros huyen, coches arden, farolas se rompen.
+function explode(x, y, z, r, dmg, src) {
+  flash(x, y, z, r); burst(x, y + .5, z, 40, '#ff8a2a', 12); burst(x, y, z, 14, '#444', 6); shake = Math.min(1.2, shake + r / 14); sfx.crash(); vib(35);
+  const dp = Math.hypot(pl.x - x, pl.z - z); if (dp < r && !pl.car && !pl.plane) damage(dmg * (1 - dp / r) * (pl.blocking ? .3 : 1));
+  for (const e of enemies) { if (e.dead) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < r) hurtEnemy(e, Math.round(dmg * (1 - d / r) * .8) + 1, (e.x - x) / (d || 1), (e.z - z) / (d || 1), 6) }
+  for (const c of X.civs) { if (c.dead) continue; const d = Math.hypot(c.x - x, c.z - z); if (d < r + 5) { if (d < r * .5) killCiv(c, false); else panic(c, x, z) } }
+  for (const c of cars) { if (c.hp <= 0) continue; const d = Math.hypot(c.x - x, c.z - z); if (d < r + 2) { c.hp -= dmg * (1 - d / (r + 2)) * 1.4; c.vx += (c.x - x) / (d || 1) * 8; c.vz += (c.z - z) / (d || 1) * 8; if (c.hp <= 0) burst(c.x, 1.5, c.z, 25, '#222', 7) } }
+  for (const l of world.lamps) if (l.on && Math.hypot(l.x - x, l.z - z) < r * 1.2) { l.on = false; burst(l.x, 6, l.z, 6, '#ffe9a8', 5) }
+  if (src === 'boss') toast('💥 ¡Explosión!', 1);
+}
+function hitBoss(b, dmg) { if (b.dead) return; b.hp -= dmg; b.hit = .15; popup('-' + Math.round(dmg), b.x, b.y + 2, b.z, '#ff9a4a'); if (b.hp <= 0) killBoss(b) }
+function killBoss(b) { b.dead = true; b.dt = 0; burst(b.x, b.y, b.z, 80, '#c050ff', 16); explode(b.x, b.y, b.z, b.kind === 'wither' ? 18 : 12, 60, 'boss'); pl.money += b.reward; sfx.cash(); toast('☠ ' + b.name + ' derrotado · +$' + b.reward, 2.6); missionProgress('boss') }
+
+/* ---------- civiles (NPC con vida: caminan, huyen, reaccionan) ---------- */
+const SHIRTS = ['#e63946', '#457b9d', '#f4a261', '#2a9d8f', '#e9c46a', '#9b5de5', '#f15bb5', '#eeeeee'];
+function makeCiv(x, z) {
+  const H = human(SHIRTS[(Math.random() * SHIRTS.length) | 0], '#2b3440', '#2a1d10', ['#e0a98a', '#c68863', '#8d5a3b', '#f1c9a5'][(Math.random() * 4) | 0]);
+  H.g.traverse(o => { if (o.isMesh) o.castShadow = true }); H.g.position.set(x, 0, z); scene.add(H.g);
+  X.civs.push({ x, z, px: x, pz: z, h: rnd(0, 6), H, hp: 30, state: 'walk', tgt: null, wait: rnd(0, 3), dead: false, dt: 0, fleeT: 0, fx: 0, fz: 0 })
+}
+function spawnCivs() { for (let i = 0, n = 0; i < 80 && n < 16; i++) { const p = spawnPos({ x: pl.x, z: pl.z }, 15, 150); if (p) { makeCiv(p.x, p.z); n++ } } }
+function panic(c, sx, sz) {
+  if (c.dead) return; c.state = 'flee'; c.fleeT = 4; const d = Math.hypot(c.x - sx, c.z - sz) || 1; c.fx = (c.x - sx) / d; c.fz = (c.z - sz) / d;
+  if (Math.random() < .5) popup(['¡Ayuda!', '¡Corran!', '¡Llamen a la policía!'][(Math.random() * 3) | 0], c.x, 2.4, c.z, '#ffffff')
+}
+function killCiv(c, byPlayer) { if (c.dead) return; c.dead = true; c.dt = 0; if (byPlayer) { pl.money += 40; popup('+$40', c.x, 2.4, c.z, '#7dff7d') } sfx.hurt(); burst(c.x, 1, c.z, 10, '#8b0000', 4) }
+function robCiv(c) { if (c.dead) return; const amt = Math.round(rnd(20, 80)); pl.money += amt; sfx.cash(); popup('+$' + amt, c.x, 2.4, c.z, '#7dff7d'); panic(c, pl.x, pl.z); toast('🫳 Le robaste a un vecino', 1.4) }
+function nearCiv(r) { let best = null, bd = r; for (const c of X.civs) { if (c.dead) continue; const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < bd) { bd = d; best = c } } return best }
+function updCiv(c, dt) {
+  c.px = c.x; c.pz = c.z;
+  if (c.dead) { c.dt += dt; c.H.g.rotation.x = Math.min(1.5, c.dt * 4); if (c.dt > 20) { scene.remove(c.H.g); c.gone = true } return }
+  const dpl = Math.hypot(pl.x - c.x, pl.z - c.z);
+  if (c.state !== 'flee' && dpl < 5 && (pl.atk > 0 || (pl.car && Math.hypot(pl.car.vx, pl.car.vz) > 7))) panic(c, pl.x, pl.z);
+  if (c.state === 'flee') { c.fleeT -= dt; c.x += c.fx * 5.5 * dt; c.z += c.fz * 5.5 * dt; c.h = Math.atan2(c.fx, c.fz); if (c.fleeT <= 0) { c.state = 'walk'; c.tgt = null } }
+  else {
+    if (!c.tgt) { if (c.wait > 0) c.wait -= dt; else { const p = spawnPos({ x: c.x, z: c.z }, 10, 70); if (p) c.tgt = p; else c.wait = 2 } }
+    else { const dx = c.tgt.x - c.x, dz = c.tgt.z - c.z, d = Math.hypot(dx, dz); if (d < 1.2) { c.tgt = null; c.wait = rnd(2, 5) } else { c.x += dx / d * 1.4 * dt; c.z += dz / d * 1.4 * dt; c.h = Math.atan2(dx, dz) } }
+    if (dpl < 6) c.h = angDiff(Math.atan2(pl.x - c.x, pl.z - c.z), c.h) * .05 + c.h;
+  }
+  const r = resolve(c.x, c.z, .4); if (r) { c.x = r.x; c.z = r.z; c.tgt = null }
+  if (dpl > 170) { const p = spawnPos({ x: pl.x, z: pl.z }, 60, 120); if (p) { c.x = p.x; c.z = p.z; c.tgt = null; c.state = 'walk' } }
+}
+function renderCiv(c, alpha) {
+  const x = lerp(c.px, c.x, alpha), z = lerp(c.pz, c.z, alpha); c.H.g.position.set(x, 0, z); c.H.g.rotation.y = c.h;
+  if (!c.dead) setPose(c.H, performance.now() / 1000 + c.x, c.state === 'flee' ? 6 : 3, 0, false)
+}
+
+/* ---------- jefes invocables: Wither (3 cabezas, cráneos explosivos) y Dragón (bolas de fuego) ---------- */
+function makeWither(x, z) {
+  const g = new THREE.Group(), dk = mat('#1e1e24'), eye = new THREE.MeshBasicMaterial({ color: '#d070ff' });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 4, 1.6), dk); body.position.y = -1.5; g.add(body);
+  const heads = []; for (const [hx, hy] of [[0, 1.4], [-2.2, .9], [2.2, .9]]) { const h = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), mat('#2a2a30')); h.position.set(hx, hy, 0); g.add(h); const e = new THREE.Mesh(new THREE.BoxGeometry(.9, .18, .05), eye); e.position.set(hx, hy + .1, .58); g.add(e); heads.push(h) }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true }); scene.add(g);
+  const hp = Math.round(500 * DIFF);
+  return { kind: 'wither', name: 'Wither', x, z, y: 16, hp, max: hp, reward: 1500, g, heads, cd: 1.5, t: 0, dead: false, dt: 0, hit: 0 }
+}
+function makeDragon(x, z) {
+  const g = new THREE.Group(), sc = mat('#2a1a3a'), wing = mat('#3a1f55');
+  for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(2.4 - i * .3, 1.2 - i * .1, 1.6), sc); s.position.z = -i * 1.6; g.add(s) }
+  const head = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 2.2), sc); head.position.z = 2.2; g.add(head);
+  const wl = new THREE.Mesh(new THREE.BoxGeometry(9, .15, 3), wing); wl.position.set(-4.5, .8, -2); g.add(wl); const wr = wl.clone(); wr.position.x = 4.5; g.add(wr);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true }); scene.add(g);
+  const hp = Math.round(450 * DIFF);
+  return { kind: 'dragon', name: 'Ender Dragon', x, z, y: 24, hp, max: hp, reward: 1200, g, wings: [wl, wr], cd: 2.4, t: 0, a: 0, cx: x, cz: z, dead: false, dt: 0, hit: 0 }
+}
+function summon(kind) {
+  const cost = { wither: 400, dragon: 700, meteor: 200 }[kind];
+  if (pl.money < cost) { toast('Te faltan $' + (cost - pl.money), 1.6); sfx.bad(); return }
+  if (kind !== 'meteor' && X.bosses.some(b => b.kind === kind && !b.dead)) { toast('Ya hay uno', 1.2); return }
+  if (X.inside) { toast('Sal primero del interior', 1.4); return }
+  pl.money -= cost; beep(400, .3, 'triangle', .12, 1200);
+  const f = pl.car ? [Math.sin(pl.car.h), Math.cos(pl.car.h)] : [Math.sin(VIEW.yaw), Math.cos(VIEW.yaw)];
+  if (kind === 'wither') { const b = makeWither(pl.x + f[0] * 36, pl.z + f[1] * 36); X.bosses.push(b); toast('☠ ¡WITHER INVOCADO! Cuidado con los cráneos', 2.6) }
+  else if (kind === 'dragon') { const b = makeDragon(pl.x + f[0] * 60, pl.z + f[1] * 60); X.bosses.push(b); toast('🐉 ¡ENDER DRAGON! Esquiva el fuego', 2.6) }
+  else { for (let i = 0; i < 8; i++) X.sched.push({ t: i * .35, fn: () => meteorAt(pl.x + rnd(-30, 30), pl.z + rnd(-30, 30)) }); toast('☄ ¡Lluvia de meteoros!', 2) }
+  burst(pl.x, 2, pl.z, 20, '#ffb040', 8);
+}
+function meteorAt(x, z) { shotSpawn({ kind: 'meteor', x, y: 60, z, vx: rnd(-3, 3), vy: -30, vz: rnd(-3, 3), life: 4, r: 8, dmg: 40, fire: true }) }
+// Proyectil con gravedad: explota al tocar suelo, edificio, jugador o al agotar su vida.
+function shotSpawn(s) {
+  const geo = s.kind === 'meteor' ? new THREE.BoxGeometry(2.4, 2.4, 2.4) : s.kind === 'fire' ? new THREE.SphereGeometry(.7, 8, 6) : new THREE.BoxGeometry(.8, .8, .8);
+  const col = s.kind === 'meteor' ? '#ff6a00' : s.kind === 'fire' ? '#ff8a2a' : '#c050ff';
+  s.mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col })); scene.add(s.mesh); s.mesh.position.set(s.x, s.y, s.z); s.life = s.life || 5; X.shots.push(s)
+}
+function updShots(dt) {
+  for (const s of X.shots) {
+    if (s.dead) continue; if (s.delay > 0) { s.delay -= dt; continue }
+    s.vy -= 9.8 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.life -= dt; s.mesh.position.set(s.x, s.y, s.z); s.mesh.rotation.x += dt * 5;
+    const hitPl = !pl.car && !pl.plane && !pl.dead && Math.hypot(s.x - pl.x, s.z - pl.z) < 1 && s.y < 2.6;
+    if (s.y <= .3 || s.life <= 0 || hitPl || (s.y < 12 && buildingAt(s.x, s.z))) { s.dead = true; scene.remove(s.mesh); explode(s.x, .5, s.z, s.r, s.dmg, 'shot'); if (s.fire) X.fires.push({ x: s.x, z: s.z, t: 4, m: null }) }
+  }
+  X.shots = X.shots.filter(s => !s.dead);
+}
+function updFires(dt) {
+  for (let i = X.fires.length - 1; i >= 0; i--) {
+    const f = X.fires[i]; f.t -= dt;
+    if (!f.m) { f.m = new THREE.Mesh(FIREG, new THREE.MeshBasicMaterial({ color: '#ff7a1a', transparent: true, opacity: .55, depthWrite: false })); f.m.position.set(f.x, .05, f.z); scene.add(f.m) }
+    f.m.material.opacity = .35 + .25 * Math.sin(performance.now() / 90);
+    if (!pl.car && !pl.plane && !pl.dead && Math.hypot(pl.x - f.x, pl.z - f.z) < 5) damage(7 * dt);
+    if (f.t <= 0) { scene.remove(f.m); X.fires.splice(i, 1) }
+  }
+}
+function updBosses(dt) {
+  for (const b of X.bosses) {
+    if (b.dead) { b.dt += dt; b.g.rotation.x = Math.min(1.5, b.dt * 1.2); b.g.position.y -= dt * 4; if (b.dt > 4) { scene.remove(b.g); b.gone = true } continue }
+    b.t += dt; b.hit = Math.max(0, b.hit - dt);
+    if (b.kind === 'wither') {
+      const dx = pl.x - b.x, dz = pl.z - b.z, d = Math.hypot(dx, dz) || 1;
+      const sp = d > 30 ? 6 : d < 20 ? -4 : 0; b.x += dx / d * sp * dt; b.z += dz / d * sp * dt; b.y = 16 + Math.sin(b.t * 1.5) * 1.2;
+      b.g.position.set(b.x, b.y, b.z); b.g.rotation.y = Math.atan2(dx, dz);
+      b.heads.forEach((h, i) => h.rotation.y = Math.sin(b.t * 2 + i) * .5);
+      b.cd -= dt; if (b.cd <= 0) { b.cd = b.hp < b.max / 2 ? 1.0 : 1.6; const T = 1.3, tx = pl.x + pl.vx * .5, tz = pl.z + pl.vz * .5;
+        shotSpawn({ kind: 'skull', x: b.x, y: b.y, z: b.z, vx: (tx - b.x) / T, vy: (.5 - b.y) / T + 4.9 * T, vz: (tz - b.z) / T, life: 3, r: 7, dmg: 28, fire: false }) }
+    } else {
+      b.a += dt * .45; const R = 45, x = b.cx + Math.cos(b.a) * R, z = b.cz + Math.sin(b.a) * R; b.y = 24 + Math.sin(b.t * 1.2) * 2;
+      b.g.rotation.y = Math.atan2(-Math.sin(b.a), Math.cos(b.a)) + Math.PI / 2; b.x = x; b.z = z; b.g.position.set(x, b.y, z);
+      b.wings.forEach((w, i) => w.rotation.z = (i ? 1 : -1) * Math.sin(b.t * 4) * .6);
+      b.cd -= dt; if (b.cd <= 0) { b.cd = 2.4; const T = 1.5, tx = pl.x + rnd(-3, 3), tz = pl.z + rnd(-3, 3);
+        shotSpawn({ kind: 'fire', x, y: b.y, z, vx: (tx - x) / T, vy: (1 - b.y) / T + 4.9 * T, vz: (tz - z) / T, life: 3, r: 6, dmg: 22, fire: true }) }
+    }
+    if (b.hp < b.max * .5 && !b.enraged) { b.enraged = true; toast(b.name + ' está furioso', 1.6) }
+  }
+  X.bosses = X.bosses.filter(b => !b.gone);
+}
+function renderBosses() {
+  for (const b of X.bosses) if (!b.dead) { b.g.visible = true; if (b.kind === 'wither') b.g.position.set(b.x, b.y, b.z); }
+  $('bosses').innerHTML = X.bosses.filter(b => !b.dead).map(b => `<div>${b.name}</div><div class="bar"><i style="width:${Math.max(0, b.hp / b.max * 100).toFixed(0)}%"></i></div>`).join('');
+}
+
+/* ---------- portales a otros "mundos" (mismo mapa, ambiente distinto) ---------- */
+const THEMES = [{ name: 'Barrio real', col: '#7ff0ff' }, { name: 'Neón nocturno', col: '#ff4fd8' }, { name: 'Atardecer dorado', col: '#ffb347' }];
+function makePortals() {
+  const pts = []; for (let i = 0; i < 3; i++) { const p = spawnPos({ x: pl.x, z: pl.z }, 120, 420); if (p) pts.push(p) }
+  pts.forEach((p, i) => {
+    const g = new THREE.Group(); const ring = new THREE.Mesh(new THREE.TorusGeometry(2.6, .28, 8, 28), new THREE.MeshBasicMaterial({ color: THEMES[i].col })); ring.position.y = 3; g.add(ring);
+    g.position.set(p.x, 0, p.z); g.rotation.y = p.h; scene.add(g); X.portals.push({ x: p.x, z: p.z, g, ring, col: THEMES[i].col, to: (i + 1) % 3 })
+  });
+}
+function updPortals(dt) {
+  X.portalCd -= dt;
+  for (const p of X.portals) { p.ring.rotation.z += dt * 1.5 }
+  if (X.portalCd > 0 || pl.car || pl.plane || X.inside) return;
+  for (const p of X.portals) if (Math.hypot(p.x - pl.x, p.z - pl.z) < 3.2) {
+    const dst = X.portals[p.to]; pl.x = pl.px = dst.x + 2.5; pl.z = pl.pz = dst.z; pl.vx = pl.vz = 0; X.theme = p.to; X.portalCd = 3;
+    flash(pl.x, 2, pl.z, 4); beep(600, .4, 'triangle', .12, 1200); toast('🌀 Mundo: ' + THEMES[X.theme].name, 2.2); break
+  }
+}
+function nearPortal() { return X.portals.find(p => Math.hypot(p.x - pl.x, p.z - pl.z) < 3.2) }
+
+/* ---------- interiores: tiendas (cajas registradoras) y casas (caja fuerte) ---------- */
+function assignDoors() {
+  X.doors = []; const cand = [];
+  for (const b of world.blds) { const cx = (b.minx + b.maxx) / 2, cz = (b.minz + b.maxz) / 2, d = Math.hypot(cx - pl.x, cz - pl.z); if (d > 60 && d < 700 && b.h < 14) cand.push(b) }
+  for (let i = 0; i < 26 && cand.length; i++) {
+    const b = cand.splice((Math.random() * cand.length) | 0, 1)[0], cx = (b.minx + b.maxx) / 2, cz = (b.minz + b.maxz) / 2;
+    let best = null, bd = 1e9; for (const r of world.roads) for (const q of r.pts) { const d = Math.hypot(q[0] - cx, q[1] - cz); if (d < bd) { bd = d; best = q } }
+    if (!best) continue; const [qx, qz, dd] = closest(best[0], best[1], b.ring); if (dd > 10) continue;
+    const nx = qx - cx, nz = qz - cz, L = Math.hypot(nx, nz) || 1; b.door = [qx, qz]; b.nrm = [nx / L, nz / L]; b.kind = X.doors.length < 13 ? 'shop' : 'house'; X.doors.push(b);
+    const dm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.2, .2), new THREE.MeshBasicMaterial({ color: b.kind === 'shop' ? '#2fe38a' : '#ffd23f' }));
+    dm.position.set(qx + b.nrm[0] * .4, 1.1, qz + b.nrm[1] * .4); dm.rotation.y = Math.atan2(b.nrm[0], b.nrm[1]); scene.add(dm); b.doorMesh = dm
+  }
+}
+function nearDoor() { let best = null, bd = 2.8; for (const b of X.doors) { if (!b.door) continue; const d = Math.hypot(b.door[0] - pl.x, b.door[1] - pl.z); if (d < bd) { bd = d; best = b } } return best }
+function rectRing(x0, z0, x1, z1) { return [[x0 + OFF, z0 + OFF], [x1 + OFF, z0 + OFF], [x1 + OFF, z1 + OFF], [x0 + OFF, z1 + OFF]] }
+function mkBld(ring, h) { const b = { h, ring, minx: Infinity, maxx: -Infinity, minz: Infinity, maxz: -Infinity }; for (const [x, z] of ring) { b.minx = Math.min(b.minx, x); b.maxx = Math.max(b.maxx, x); b.minz = Math.min(b.minz, z); b.maxz = Math.max(b.maxz, z) } return b }
+function buildInterior(b) {
+  if (b.I) return b.I;
+  const shop = b.kind === 'shop', w = shop ? 12 : 9, d = shop ? 9 : 8, t = .4, H = 3.2, g = new THREE.Group(); g.position.set(OFF, 0, OFF); g.visible = false; scene.add(g);
+  const box = (x, y, z, sx, sy, sz, c, opt = {}) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), opt.emit ? new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: opt.emit }) : mat(c)); m.position.set(x, y, z); m.castShadow = !!opt.cast; m.receiveShadow = true; g.add(m); return m };
+  box(0, -.1, 0, w, .2, d, '#8a7050'); box(0, H + .1, 0, w + .4, .2, d + .4, '#e8e4da', { cast: true }).visible = false; // techo oculto: la cámara entra a la sala
+  for (const [x, z] of [[-3, 0], [3, 0]]) box(x, H - .05, z, 1.8, .08, 1.8, '#fff3d0', { emit: 1.6 }); // paneles de luz
+  const walls = [[-w / 2 - t, d / 2, w / 2 + t, d / 2 + t], [-w / 2 - t, -d / 2 - t, w / 2 + t, -d / 2], [-w / 2 - t, -d / 2, -w / 2, d / 2], [w / 2, -d / 2, w / 2 + t, d / 2]];
+  const blds = [];
+  for (const [x0, z0, x1, z1] of walls) { box((x0 + x1) / 2, H / 2, (z0 + z1) / 2, x1 - x0, H, z1 - z0, '#c9bfa8', { cast: true }); blds.push(mkBld(rectRing(x0, z0, x1, z1), H)) }
+  // mostrador y estanterías (sólidos)
+  const regs = [];
+  if (shop) {
+    for (const z of [-3, 0, 3]) { box(-w / 2 + .6, 1.2, z, .6, 2.4, 1.6, '#6d4c30'); for (let k = 0; k < 3; k++) box(-w / 2 + .6, .5 + k * .8, z, .55, .3, 1.4, ['#e63946', '#2a9d8f', '#f4a261'][k]); blds.push(mkBld(rectRing(-w / 2 + .1, z - .8, -w / 2 + 1.1, z + .8), 2.4)) }
+    for (const z of [-2.5, 2.5]) { box(w / 2 - 1.6, .55, z, 1.2, 1.1, 1.2, '#3a3a3a', { cast: true }); const scr = box(w / 2 - 1.6, 1.15, z, .5, .15, .2, '#7dff7d', { emit: 1.8 }); blds.push(mkBld(rectRing(w / 2 - 2.2, z - .6, w / 2 - 1, z + .6), 1.1)); regs.push({ x: OFF + w / 2 - 1.6, z: OFF + z, robbed: false, amt: [150, 300], mesh: scr, kind: 'caja' }) }
+  } else {
+    for (const z of [-2.5, 2.5]) { box(-w / 2 + .6, .5, z, .9, 1, .9, '#555', { cast: true }); const dot = box(-w / 2 + .6, 1.02, z, .3, .05, .3, '#ffd23f', { emit: 1.6 }); blds.push(mkBld(rectRing(-w / 2 + .15, z - .45, -w / 2 + 1.05, z + .45), 1)); regs.push({ x: OFF - w / 2 + .6, z: OFF + z, robbed: false, amt: [60, 180], mesh: dot, kind: 'caja fuerte' }) }
+    box(w / 2 - .8, 1, 0, .8, 2, 2.2, '#8a5a2b', { cast: true }); blds.push(mkBld(rectRing(w / 2 - 1.2, -1.1, w / 2 - .4, 1.1), 2));
+  }
+  // puerta de salida (pared sur, dentro)
+  box(0, 1.1, -d / 2 + .05, 1.2, 2.2, .1, '#2fa86a', { emit: 1.2 });
+  const grid = new Map(); blds.forEach((bb, i) => { for (let gx = Math.floor(bb.minx / CELL); gx <= Math.floor(bb.maxx / CELL); gx++) for (let gz = Math.floor(bb.minz / CELL); gz <= Math.floor(bb.maxz / CELL); gz++) { const k = gx + ',' + gz; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(i) } });
+  // clientes / ocupantes dentro
+  const clerks = []; for (let i = 0; i < (shop ? 2 : 1); i++) { const H2 = human('#2a2a2a', '#333', '#222', '#e0a98a'); H2.g.traverse(o => { if (o.isMesh) o.castShadow = true }); H2.g.position.set(OFF + rnd(-2, 2), 0, OFF + rnd(-2, 2)); g.add(H2.g); clerks.push({ x: OFF + rnd(-2, 2), z: OFF + rnd(-2, 2), px: 0, pz: 0, H: H2, tgt: null, wait: 0, flee: 0, fx: 0, fz: 0 }) }
+  b.I = { group: g, blds, grid, w, d, regs, clerks, exit: [OFF, OFF - d / 2 + 1.3] };
+  return b.I
+}
+function enterInterior(b) {
+  if (X.inside) return; const I = buildInterior(b);
+  X.inside = { b, I, savedBlds: world.blds, savedGrid: world.grid };
+  I.group.visible = true; world.blds = I.blds; world.grid = I.grid;
+  pl.x = pl.px = I.exit[0]; pl.z = pl.pz = I.exit[1] + 3.2; pl.vx = pl.vz = 0; pl.h = 0;
+  toast(b.kind === 'shop' ? '🏪 Tienda 24/7 · E en la caja para robar' : '🏠 Casa · E en la caja fuerte para robar', 2.6);
+}
+function exitInterior() {
+  const S = X.inside; if (!S) return; S.I.group.visible = false; world.blds = S.savedBlds; world.grid = S.savedGrid; X.inside = null;
+  const b = S.b; pl.x = pl.px = b.door[0] + b.nrm[0] * 2; pl.z = pl.pz = b.door[1] + b.nrm[1] * 2; pl.vx = pl.vz = 0; resolve(pl.x, pl.z, .4);
+  toast('Saliste', 1);
+}
+function updInside(dt) {
+  const S = X.inside; if (!S) return; const I = S.I;
+  for (const c of I.clerks) {
+    c.px = c.x; c.pz = c.z; const dpl = Math.hypot(pl.x - c.x, pl.z - c.z);
+    if (c.flee > 0) { c.flee -= dt; c.x += c.fx * 4 * dt; c.z += c.fz * 4 * dt }
+    else if (dpl < 6 && X.robT > 0) { c.flee = 4; const d = dpl || 1; c.fx = (c.x - pl.x) / d; c.fz = (c.z - pl.z) / d }
+    else { if (!c.tgt) { if (c.wait > 0) c.wait -= dt; else { c.tgt = { x: I.exit[0] + rnd(-4, 4), z: OFF + rnd(-2.5, 2.5) }; c.wait = 0 } } if (c.tgt) { const dx = c.tgt.x - c.x, dz = c.tgt.z - c.z, d = Math.hypot(dx, dz); if (d < .3) { c.tgt = null; c.wait = rnd(1, 3) } else { c.x += dx / d * 1.2 * dt; c.z += dz / d * 1.2 * dt } } }
+    const r = resolve(c.x, c.z, .4); if (r) { c.x = r.x; c.z = r.z; c.tgt = null }
+    c.H.g.position.set(c.x, 0, c.z); c.H.g.rotation.y = Math.atan2(pl.x - c.x, pl.z - c.z); setPose(c.H, performance.now() / 1000, c.flee > 0 ? 6 : 2, 0, false);
+  }
+  // robo en curso: hay que quedarse cerca de la caja
+  if (X.robReg) { const r = X.robReg; if (Math.hypot(pl.x - r.x, pl.z - r.z) > 2.2 || r.robbed) { X.robReg = null; X.robT = 0; toast('Cancelaste el robo', 1.2) } else { X.robT -= dt; if (X.robT <= 0) finishRob(r) } }
+}
+function nearReg(r2) { if (!X.inside) return null; let best = null, bd = r2; for (const r of X.inside.I.regs) { const d = Math.hypot(r.x - pl.x, r.z - pl.z); if (d < bd) { bd = d; best = r } } return best }
+function startRob(r) {
+  if (r.robbed) { toast('Ya la vaciaron', 1.2); return }
+  X.robReg = r; X.robT = 2.2; toast('🔒 Forzando ' + r.kind + '… quédate cerca (2 s)', 2); sfx.bad();
+}
+function finishRob(r) {
+  const amt = Math.round(rnd(r.amt[0], r.amt[1])); r.robbed = true; X.robReg = null; X.robT = 0; pl.money += amt; sfx.cash(); r.mesh.material.color.set('#333'); r.mesh.material.emissive.set('#000');
+  popup('+$' + amt, pl.x, 2.4, pl.z, '#7dff7d'); toast('💰 ¡Botín! +$' + amt + (r.kind === 'caja' ? ' · la alarma suena' : ''), 2.4);
+  for (const c of X.inside.I.clerks) { c.flee = 5; const d = Math.hypot(c.x - pl.x, c.z - pl.z) || 1; c.fx = (c.x - pl.x) / d; c.fz = (c.z - pl.z) / d }
+  if (X.inside.b.kind === 'shop') beep(900, .25, 'square', .08, 500);
+}
+function insideInteract() {
+  const I = X.inside.I; if (Math.hypot(pl.x - I.exit[0], pl.z - I.exit[1]) < 2.4) { exitInterior(); return true }
+  const r = nearReg(2.6); if (r) { startRob(r); return true }
+  return false
+}
+function extraPrompt() {
+  if (X.inside) { const I = X.inside.I; if (Math.hypot(pl.x - I.exit[0], pl.z - I.exit[1]) < 2.4) return 'E: salir'; const r = nearReg(2.6); if (r) return r.robbed ? 'Caja vacía' : 'E: robar ' + r.kind; return '' }
+  const dr = nearDoor(); if (dr) return dr.kind === 'shop' ? 'E: entrar a la tienda' : 'E: entrar a la casa';
+  const c = nearCiv(2.2); if (c) return 'E: robar a la persona'; return ''
+}
+function extraInteract() {
+  if (X.inside) return insideInteract();
+  const dr = nearDoor(); if (dr) { enterInterior(dr); return true }
+  const c = nearCiv(2.2); if (c) { robCiv(c); return true }
+  return false
 }
 
 /* ---------- pasos y bucle ---------- */
@@ -685,9 +952,17 @@ function simulate(dt) {
   }
   for (const c of cars) { c.px = c.x; c.pz = c.z; c.ph = c.h }
   if (hack) { hack.t -= dt; renderHack(); if (hack.t <= 0) hackDone(false) }
-  for (const e of enemies) updEnemy(e, dt);
-  for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].gone) enemies.splice(i, 1);
-  spawnEnemies();
+  if (!X.inside) {
+    for (const e of enemies) updEnemy(e, dt);
+    for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].gone) enemies.splice(i, 1);
+    spawnEnemies();
+    for (const c of X.civs) updCiv(c, dt);
+    X.civs = X.civs.filter(c => !c.gone);
+    updBosses(dt);
+    updPortals(dt);
+  } else updInside(dt);
+  for (let i = X.sched.length - 1; i >= 0; i--) { const s = X.sched[i]; s.t -= dt; if (s.t <= 0) { s.fn(); X.sched.splice(i, 1) } }
+  updShots(dt); updFires(dt); updFx(dt); updDebris(dt);
   for (const b of boxes) if (!b.done) { b.t += dt; b.led.material.color.set(Math.floor(b.t * 3) % 2 ? '#ff3030' : '#550000') }
   // las pulsaciones se consumen en el primer paso del cuadro (ver frame)
 }
@@ -703,6 +978,8 @@ function wireSettings() {
   const v = $('vib'); v.checked = !!CFG.vib; v.onchange = () => { CFG.vib = v.checked ? 1 : 0; saveCfg() };
   const d = $('dbgchk'); d.checked = !!CFG.dbg; d.onchange = () => { CFG.dbg = d.checked ? 1 : 0; saveCfg(); document.body.classList.toggle('dbg', !!CFG.dbg) };
   $('settingsBtn').onclick = () => { const s = $('settings'); s.style.display = s.style.display === 'block' ? 'none' : 'block' };
+  $('caosBtn').onclick = () => { const s = $('caos'); s.style.display = s.style.display === 'block' ? 'none' : 'block' };
+  document.querySelectorAll('#caos [data-s]').forEach(b => b.onclick = () => { summon(b.dataset.s); $('caos').style.display = 'none' });
 }
 function renderFrame(alpha) {
   const mode = curMode(); if (mode !== lastMode) { lastMode = mode; showButtons(mode) }
@@ -714,6 +991,8 @@ function renderFrame(alpha) {
   if (pl.atk > 0) model.armR.rotation.x = -1.6 * Math.sin(Math.PI * clamp(pl.atk / .28, 0, 1)) - .2;
   for (const c of cars) { const x = lerp(c.px, c.x, alpha), z = lerp(c.pz, c.z, alpha), h = angDiff(c.h, c.ph) * alpha + c.ph; c.mesh.position.set(x, 0, z); c.mesh.rotation.y = h; c.mesh.visible = c.hp > 0 }
   for (const e of enemies) if (!e.gone) renderEnemy(e, alpha, performance.now() / 1000);
+  if (!X.inside) for (const c of X.civs) if (!c.gone) renderCiv(c, alpha);
+  renderBosses();
   renderPlane(alpha);
   for (const l of world.lamps) if (!l.on) l.m.emissiveIntensity = 0;
   curYaw = pl.car ? pl.car.h : pl.plane ? planeM.userData.h : VIEW.yaw;
@@ -778,7 +1057,7 @@ fetch('mapa.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); r
   setupShadows(); setDay(0); applyPixelRatio();
   if (CFG.cine === 1) document.body.classList.add('cine');
   setLevel(level);
-  window.__bajo = { world, pl, enemies, boxes, cars, planeM, scene, MAP, simulateCar, CAR, setLevel, get level() { return level }, get frames() { return frames }, get drs() { return drs }, setCine: v => setCine(v) };
+  window.__bajo = { X, summon, enterInterior, explode, assignDoors, world, pl, enemies, boxes, cars, planeM, scene, MAP, simulateCar, CAR, setLevel, get level() { return level }, get frames() { return frames }, get drs() { return drs }, setCine: v => setCine(v) };
   $('loading').style.display = 'none'; started = true;
   toast('Bajo de Mena · pelea, coches, avioneta, sabotaje', 4);
   $('credit').textContent = m.attribution;

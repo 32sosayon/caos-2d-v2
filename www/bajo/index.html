@@ -42,6 +42,12 @@ body.touch #touch{display:block}
 .tb.on{background:rgba(255,79,163,.8);opacity:1;transform:scale(.96)}
 #settingsBtn,#cineBtn{position:fixed;top:112px;left:14px;font:13px Arial;background:rgba(0,0,0,.6);color:#fff;border:1px solid #999;border-radius:7px;padding:6px 9px;z-index:6}
 #cineBtn{left:auto;right:12px;top:212px;border-color:#ffd23f}
+#caosBtn{position:fixed;top:242px;right:12px;font:13px Arial;background:rgba(60,0,20,.7);color:#fff;border:1px solid #ff6a6a;border-radius:7px;padding:6px 9px;z-index:6}
+#caos{position:fixed;right:12px;top:276px;width:210px;background:rgba(20,6,12,.94);border:1px solid #ff6a6a;border-radius:10px;padding:10px;font:13px Arial;display:none;z-index:7}
+#caos button{display:block;width:100%;margin:5px 0;font:13px Arial;background:#2a1020;color:#fff;border:1px solid #888;border-radius:6px;padding:7px;text-align:left}
+#caos small{color:#aaa}
+#bosses{left:50%;top:52px;transform:translateX(-50%);width:300px;text-align:center;font:13px Arial}
+#bosses .bar{height:10px;margin:2px 0 6px}#bosses .bar i{background:#c050ff}
 #settings{position:fixed;left:14px;top:150px;width:240px;background:rgba(8,10,20,.94);border:1px solid #888;border-radius:10px;padding:12px;font:14px Arial;display:none;z-index:7}
 #settings label{display:flex;justify-content:space-between;align-items:center;margin:8px 0}
 #settings select{font:14px Arial;background:#222;color:#fff;border:1px solid #666;border-radius:5px;padding:3px}
@@ -58,6 +64,7 @@ body.touch #touch{display:block}
 <div class="h" id="kills">☠ 0 ⚡ 0</div>
 <div class="h" id="bars"><div class="bar" id="hp"><i style="width:100%"></i></div><div class="bar" id="st"><i style="width:100%"></i></div></div>
 <div class="h" id="mis"></div>
+<div class="h" id="bosses"></div>
 <canvas class="h" id="mini" width="160" height="160"></canvas>
 <div class="h" id="lvl">ALTO</div>
 <div class="h" id="toast"></div>
@@ -69,6 +76,12 @@ body.touch #touch{display:block}
   <div><span class="ar" data-a="ArrowUp">↑</span><span class="ar" data-a="ArrowLeft">←</span><span class="ar" data-a="ArrowDown">↓</span><span class="ar" data-a="ArrowRight">→</span></div></div>
 <button id="settingsBtn">⚙ Ajustes</button>
 <button id="cineBtn">🎬 CINE 24</button>
+<button id="caosBtn">💥 CAOS</button>
+<div id="caos">
+  <button data-s="wither">☠ Invocar Wither <small>$400 · 3 cráneos explosivos</small></button>
+  <button data-s="dragon">🐉 Invocar Dragón <small>$700 · bolas de fuego</small></button>
+  <button data-s="meteor">☄ Lluvia de meteoros <small>$200 · 8 impactos</small></button>
+</div>
 <div id="settings">
   <label>Calidad <select id="qsel"><option value="auto">Automática</option><option value="bajo">BAJO</option><option value="medio">MEDIO</option><option value="alto">ALTO</option></select></label>
   <label>Modo cine 24 fps <input type="checkbox" id="cinechk"></label>

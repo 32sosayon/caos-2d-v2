@@ -34,6 +34,15 @@ APK: Releases o `apk/caos-2d-v2.apk`. Versión clásica 2D: `www/classic.html`.
 - Autopruebas físicas (caída, frenada, círculo, choque): `?selftest` en la URL.
 - Créditos y licencias en `CREDITS.md`.
 
+## Versión 11: caos, interiores y mundos
+- **Jefes invocables** (botón 💥 CAOS): Wither (3 cabezas que lanzan cráneos explosivos) y Dragón (bolas de fuego que dejan fuego en el suelo). Lluvia de meteoros.
+- **Explosiones**: daño por radio, escombros, civiles y pandilleros que huyen, coches que arden, farolas que se apagan. Los edificios no se destruyen (son una malla fusionada): **sin hacer**.
+- **Interiores**: tiendas (cajas registradoras) y casas (caja fuerte). Entra con E en la puerta verde/amarilla, roba con E junto a la caja (2 s, la gente huye), sal por la puerta verde.
+- **Civiles**: 16 vecinos que caminan, miran, huyen de ti o de explosiones, y se pueden golpear o robar (E).
+- **Portales**: 3 portales llevan a otro punto del mapa y cambian el ambiente (Barrio real, Neón, Atardecer).
+- Controles: 4 botones a pie (PUÑO, ACCIÓN, BLOQUEO, ESQUIVA).
+- No incluido: fusión con fogleman/craft (no encajó en el motor web sin reescribirlo; no se copió código).
+
 ## Compilar
 - Web: `npm run build` (esbuild -> `www/game.js`) y servir `www/`.
 - APK: `.\build-apk.ps1` (JDK 17, Android SDK y keystore propia; la keystore NO está en el repo).
