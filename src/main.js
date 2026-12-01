@@ -195,7 +195,7 @@ function showTab(t) {
   if (t === 'play') {
     const go0 = document.createElement('button'); go0.id = 'go'; go0.className = 'btn'; go0.textContent = '▶ JUGAR'; go0.onclick = () => startGame(); B.appendChild(go0); let g = grid(); for (const [k, v] of Object.entries(THEMES)) if (!v.secret || SAVE.egg) card(g, v.emoji + ' ' + v.name.split(' · ')[0], '', SAVE.theme === k, () => { SAVE.theme = k; showTab('play') });
     g = grid(); for (const [k, v] of Object.entries(MODES)) card(g, v.name, '', ST.mode === k, () => { ST.mode = SAVE.mode = k; showTab('play') });
-    g = grid(); card(g, '🕹 Clásico 2D', '', false, () => { location.href = 'classic.html' }); if (SAVE.egg) card(g, '🥚 Secreto encontrado', 'Ciudad Aurora desbloqueada', true, () => { });
+    g = grid(); card(g, '🕹 Clásico 2D', '', false, () => { location.href = 'classic.html' }); card(g, '🗺 Bajo de Mena (mapa real)', 'Calles y edificios reales (OpenStreetMap) · pelea, coches, avioneta y sabotaje', false, () => { location.href = 'bajo/index.html' }); if (SAVE.egg) card(g, '🥚 Secreto encontrado', 'Ciudad Aurora desbloqueada', true, () => { });
     const go = document.createElement('button'); go.id = 'go'; go.className = 'btn'; go.textContent = ST.started ? '▶ APLICAR Y CONTINUAR' : '▶ JUGAR'; go.onclick = () => startGame(); B.appendChild(go)
   } else if (t === 'granja') {
     h('Granja · ' + plots() + ' parcelas (más con el nivel)'); const gf = grid(), fs = farmSlots(), nowT = SAVE.play || 0;

@@ -19,6 +19,12 @@ APK: Releases o `apk/caos-2d-v2.apk`. Versión clásica 2D: `www/classic.html`.
 ## Versión 8
 - **Ciudad Aurora** (secreta, original y generada por código: auroras, torres de cristal y nieve). Huevo de pascua: toca 7 veces el contador de dinero o escribe `aurora` para desbloquearla (+$7777). No usa assets de terceros.
 
+## Versión 9: Bajo de Mena (mapa real)
+- Nuevo modo **Bajo de Mena** (`www/bajo/`): calles y edificios reales del barrio, con datos de **OpenStreetMap** (© OpenStreetMap contributors, licencia ODbL). Código y modelos propios; no usa assets de terceros.
+- Pelea cuerpo a cuerpo: puñetazos en combo, patada, bloqueo, esquiva, parry (bloquear justo al llegar el golpe) y pandilleros con telegrafía.
+- Coches en las calles, avioneta para volar y sabotaje de cajas eléctricas (minijuego de flechas) que apaga farolas.
+- Regenerar el mapa: `python tools/build-bajo-map.py osm.json www/bajo/mapa.json` (osm.json = export de Overpass de la zona).
+
 ## Compilar
 - Web: `npm run build` (esbuild -> `www/game.js`) y servir `www/`.
 - APK: `.\build-apk.ps1` (JDK 17, Android SDK y keystore propia; la keystore NO está en el repo).

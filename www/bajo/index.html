@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="data:,"><title>Bajo de Mena · mapa real</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Impact,'Arial Black',Arial,sans-serif;color:#fff}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.h{position:fixed;pointer-events:none;text-shadow:0 2px 0 #000,0 0 6px #000}
+#money{left:14px;top:8px;font-size:30px;color:#7dff7d;font-style:italic}
+#kills{left:14px;top:46px;font:14px Arial}
+#bars{left:14px;top:74px;width:200px}
+.bar{height:10px;background:rgba(0,0,0,.6);margin-bottom:5px;border:1px solid #000}.bar i{display:block;height:100%;transition:width .1s}
+#hp i{background:#e63946}#st i{background:#4cc9f0}
+#mini{right:12px;top:12px;width:160px;height:160px;border:2px solid #000;border-radius:50%;opacity:.92;box-shadow:0 0 0 3px rgba(0,0,0,.3)}
+#mis{left:50%;top:10px;transform:translateX(-50%);font-size:16px;background:rgba(0,0,0,.55);padding:6px 14px;border-radius:8px;max-width:70vw;text-align:center}
+#toast{left:50%;top:26%;transform:translateX(-50%);font-size:30px;font-style:italic;opacity:0;transition:opacity .25s;text-align:center;width:90vw}
+#prompt{left:50%;bottom:150px;transform:translateX(-50%);font-size:18px;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:8px;display:none}
+#hurt{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 40%,rgba(255,0,0,.6) 100%);opacity:0;transition:opacity .3s}
+#wasted{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-size:min(14vw,110px);color:#c1121f;background:rgba(0,0,0,.6);font-style:italic;z-index:5}
+#hack{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(8,10,20,.9);border:2px solid #ffd23f;border-radius:14px;padding:16px 22px;display:none;flex-direction:column;align-items:center;gap:8px;z-index:4;font-family:Arial}
+#hack b{color:#ffd23f;font-size:18px}#hseq span{display:inline-block;font-size:44px;margin:0 6px;color:#666}#hseq .cur{color:#fff;text-shadow:0 0 12px #ffd23f}#hseq .ok{color:#3cff6a}
+#hack .ar{display:inline-block;width:64px;height:56px;line-height:56px;text-align:center;font-size:30px;background:#222a3a;border:2px solid #555;border-radius:10px;margin:4px}
+.pop{position:fixed;display:none;transform:translate(-50%,-50%);font:bold 17px Arial;text-shadow:0 2px 0 #000;pointer-events:none}
+#touch{position:fixed;inset:0;pointer-events:none;z-index:3}
+#joy{position:absolute;left:22px;bottom:22px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);pointer-events:auto}
+#knob{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.5)}
+.tb{position:absolute;width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.5);font:bold 12px Arial;display:flex;align-items:center;justify-content:center;text-align:center;pointer-events:auto;line-height:1.1}
+.tb.on{background:rgba(255,79,163,.75)}
+#credit{left:10px;bottom:4px;font:11px Arial;opacity:.75}
+#back{position:fixed;right:12px;bottom:8px;font:13px Arial;color:#fff;background:rgba(0,0,0,.5);padding:5px 9px;border-radius:6px;text-decoration:none;pointer-events:auto;z-index:4}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px;background:#0b1020;z-index:9}
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<div class="h" id="money">$500</div>
+<div class="h" id="kills">☠ 0 ⚡ 0</div>
+<div class="h" id="bars"><div class="bar" id="hp"><i style="width:100%"></i></div><div class="bar" id="st"><i style="width:100%"></i></div></div>
+<div class="h" id="mis"></div>
+<canvas class="h" id="mini" width="160" height="160"></canvas>
+<div class="h" id="toast"></div>
+<div class="h" id="prompt"></div>
+<div id="hurt"></div>
+<div id="wasted">WASTED</div>
+<div id="hack"><b>⚡ SABOTAJE · 7 s</b><div id="hseq"></div><div id="htime" style="font:14px Arial"></div>
+  <div><span class="ar" data-a="ArrowUp">↑</span><span class="ar" data-a="ArrowLeft">←</span><span class="ar" data-a="ArrowDown">↓</span><span class="ar" data-a="ArrowRight">→</span></div></div>
+<div class="h" id="credit"></div>
+<div id="touch" style="display:none">
+  <div id="joy"><div id="knob"></div></div>
+  <div class="tb" data-k="j" style="right:110px;bottom:190px;pointer-events:auto">PUÑO<br>J</div>
+  <div class="tb" data-k="k" style="right:20px;bottom:120px;pointer-events:auto">PATADA<br>K</div>
+  <div class="tb" data-k="l" style="right:110px;bottom:60px;pointer-events:auto">BLOQ<br>L</div>
+  <div class="tb" data-k="space" style="right:20px;bottom:210px;pointer-events:auto">ESQUIVA<br>␣</div>
+  <div class="tb" data-k="e" style="right:200px;bottom:20px;pointer-events:auto">ACCIÓN<br>E</div>
+  <div class="tb" data-k="h" style="right:200px;bottom:110px;pointer-events:auto">SABOTEAR<br>H</div>
+  <div class="tb" data-k="shift" style="right:20px;bottom:300px;pointer-events:auto">TURBO<br>⇧</div>
+  <div class="tb" data-k="ctrl" style="right:110px;bottom:270px;pointer-events:auto">FRENO<br>Ctrl</div>
+</div>
+<a id="back" href="../index.html">← Volver</a>
+<div id="loading">Cargando Bajo de Mena…</div>
+<script>if (matchMedia("(pointer:coarse)").matches || location.hash.includes("touch")) document.getElementById("touch").style.display="block";</script>
+<script src="bajo.js"></script>
+</body></html>
