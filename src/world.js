@@ -100,7 +100,7 @@ function makeBuilding(ch, id, lx, lz, w, d, h, color, neon) {
   if (h > 35) { const an = new THREE.Mesh(new THREE.BoxGeometry(.3, 6, .3), new THREE.MeshBasicMaterial({ color: '#888' })); an.position.y = h / 2 + 3; m.add(an); const tip = new THREE.Mesh(new THREE.BoxGeometry(.6, .6, .6), new THREE.MeshBasicMaterial({ color: '#ff2020' })); tip.position.y = h / 2 + 6; m.add(tip) }
   const e = { id, mesh: m, x: lx, z: lz, hw: w / 2, hd: d / 2, h0: h, hf, hp: hp0 * hf, hp0, color, ch }; const hs = sh(id);
   if (h > 45 && hs % 6 === 0) { e.kind = 'bank'; e.name = BANKN } else if (h < 30 && w > 9 && hs % 5 === 0) { e.kind = 'store'; e.name = STORES[hs % STORES.length] }
-  ch.group.add(m); ch.b.push(e)
+  m.castShadow = m.receiveShadow = !!W.shadows; ch.group.add(m); ch.b.push(e)
 }
 /* ---------- planificador Rust (WebAssembly) + texturas CC0 ---------- */
 export const RUST = { ok: false, ex: null };
@@ -152,6 +152,7 @@ function genChunkPlan(cx, cz) {
     else if (t === 12) S.box(x, .13, z, w, .05, d, '#3a3a40');
   }
   const ms = S.mesh(W.matS), mg = Gl.mesh(W.matG); grp.add(ms, mg); ch.meshes.push(ms, mg);
+  if (W.shadows) grp.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true });
   W.scene.add(grp); G.chunks.set(key, ch); return ch
 }
 export function genChunk(cx, cz) {

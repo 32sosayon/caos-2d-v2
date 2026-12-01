@@ -10,11 +10,15 @@ const $ = id => document.getElementById(id);
 const cv = $('c'); const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: SAVE.quality >= 2, powerPreference: 'high-performance' });
 const scene = new THREE.Scene(); const pcam = new THREE.PerspectiveCamera(65, 1, .3, 1500), ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, -800, 2500);
 let cam = pcam;
+/* aspecto más realista (experimental con #aces y #shadows en la URL); granulado y viñeta siempre */
+if (location.hash.includes('aces')) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.4 }
+W.shadows = location.hash.includes('shadows') && SAVE.quality >= 2 && !(matchMedia('(pointer:coarse)').matches); // experimental: #shadows
+function setupShadows() { if (!W.shadows) return; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; const sh = W.sun.shadow; W.sun.castShadow = true; sh.mapSize.set(2048, 2048); const c = sh.camera; c.left = c.bottom = -90; c.right = c.top = 90; c.near = 10; c.far = 700; sh.bias = -.0004; sh.normalBias = .6 }
 const touchDev = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 function resize() { renderer.setPixelRatio([.7, 1, Math.min(devicePixelRatio, 1.5)][SAVE.quality] || 1); renderer.setSize(innerWidth, innerHeight, false); pcam.aspect = innerWidth / innerHeight; pcam.updateProjectionMatrix(); setOrtho() }
 let orthoH = 38; function setOrtho() { const a = innerWidth / innerHeight; ocam.left = -orthoH * a; ocam.right = orthoH * a; ocam.top = orthoH; ocam.bottom = -orthoH; ocam.updateProjectionMatrix() }
 addEventListener('resize', resize);
-initWorld(scene); initActors(scene); player.init();
+initWorld(scene); setupShadows(); initActors(scene); player.init();
 const ST = { paused: true, started: false, mode: SAVE.mode, mission: null, myCar: null, lastMission: 0, drift: 0, driftT: 0, driftShown: 0, dirT: 5, spawnT: 0, hudT: 0, wasted: 0, btOn: false, kills: 0, nearPed: null, talkPed: null, feed: [], toastT: 0, camMode: 0, camNames: ['Persecución', 'Lejana', 'Primera persona', '2D desde arriba', 'Isométrica', 'Cine TV', '2D lateral'], radio: false };
 G.input = { x: 0, y: 0 };
 
@@ -104,6 +108,7 @@ function shoot() {
 const CAM = { yaw: 0, pitch: .3, free: 0, pos: new THREE.Vector3(0, 20, -20), look: new THREE.Vector3(), fov: 65, cine: { t: 0, off: new THREE.Vector3(20, 8, 20) }, yawS: 0, fwd() { return { x: Math.sin(this.yaw), z: Math.cos(this.yaw) } } };
 function applyCamEnv() { const two = ST.camMode === 3 || ST.camMode === 4 || ST.camMode === 6; cam = two ? ocam : pcam; W.sky.visible = !two; scene.fog = two ? null : new THREE.FogExp2(col(G.theme.fog).clone(), G.theme.fogD); scene.background = two ? col(G.theme.fog) : null; orthoH = ST.camMode === 6 ? 24 : ST.camMode === 4 ? 34 : 42; setOrtho() }
 function camBlocked(x, y, z) { let r = false; nearBuildings(x, z, 2, b => { if (Math.abs(x - b.x) < b.hw + .6 && Math.abs(z - b.z) < b.hd + .6 && y < b.h0 * b.hf + .5) r = true }); return r }
+function updateSun() { if (!W.shadows) return; const d = G.theme.sunDir; W.sun.target.position.set(player.x, 0, player.z); W.sun.position.set(player.x + d[0] * 200, Math.max(60, d[1] * 200), player.z + d[2] * 200); W.sun.target.updateMatrixWorld() }
 function updateCam(dt) {
   const v = player.veh, tx = player.x, tz = player.z, ty = (v ? v.y + 1.2 : player.y + 1.5); const spd = v ? v.speed : 0, sr = v ? clamp(spd / v.S.top, 0, 1.5) : 0; const m = ST.camMode;
   let head = v ? v.h : CAM.yaw; if (v) { const vh = spd > 6 ? Math.atan2(v.vx, v.vz) : v.h; let dd = vh - v.h; while (dd > Math.PI) dd -= 6.283; while (dd < -Math.PI) dd += 6.283; head = v.h + dd * .55; if (v.vf < -3) head = v.h + Math.PI }
@@ -336,7 +341,7 @@ function update(raw) {
   const v = player.veh; if (v && Math.abs(v.vl) > 4 && v.speed > 14 && v.y < .1) { ST.drift += Math.abs(v.vl) * raw * 3.5; ST.driftT = 0 } else if (ST.drift > 0) { ST.driftT += raw; if (ST.driftT > .9) { const pay = Math.floor(ST.drift * 1.2); if (pay >= 25) { G.hooks.addMoney(pay, 'DERRAPE +$' + pay); track('drift', pay); addXP(pay / 10) } ST.drift = 0 } }
   let b = null, bd = 4.5; for (const p of G.peds) if (!p.dead && !p.hostile) { const d = Math.hypot(p.x - player.x, p.z - player.z); if (d < bd) { bd = d; b = p } } ST.nearPed = player.veh ? null : b;
   for (const p of G.peds) if (!p.dead && Math.random() < raw * .02 && p.state === 'walk' && !p.bub && Math.hypot(p.x - player.x, p.z - player.z) < 14) { if (p.mem.length && Math.random() < .5) p.say(p.mem[p.mem.length - 1].replace('el jugador me ', 'Ese tipo me ').replace('vi ', 'Vi ')) }
-  updateEvents(raw, ST.started && !ST.mission && ST.mode !== 'maxpain' && !FUN.amb); updateFun(raw); updatePops(raw); if (ST.started) updateMix(raw, ST.mode); if (!player.dead && perk('regen')) player.hp = Math.min(100, player.hp + perk('regen') * 1.5 * raw); if (MIX.pend > 0 && !player.dead && !ST.wasted) openPerk(); updateCam(raw); if (frameN % 3 === 0) hud(raw * 3); if (frameN % 120 === 0) save(); frameN++
+  updateEvents(raw, ST.started && !ST.mission && ST.mode !== 'maxpain' && !FUN.amb); updateFun(raw); updatePops(raw); updateSun(); if (ST.started) updateMix(raw, ST.mode); if (!player.dead && perk('regen')) player.hp = Math.min(100, player.hp + perk('regen') * 1.5 * raw); if (MIX.pend > 0 && !player.dead && !ST.wasted) openPerk(); updateCam(raw); if (frameN % 3 === 0) hud(raw * 3); if (frameN % 120 === 0) save(); frameN++
 }
 function frame(now) { const raw = Math.min(.05, (now - last) / 1000); last = now; if (!ST.paused) update(raw); else if (ST.talkPed) { updateCam(raw) } renderer.render(scene, cam); requestAnimationFrame(frame) }
 W.R = 2 + SAVE.quality; resize(); applyTheme(SAVE.theme); applyCamEnv(); player.weapon = 'pistol'; initEvents({ fwd: () => CAM.fwd(), say: (s, d) => toast(s, d || 2.2), money: n => G.hooks.addMoney(n, ''), canvas: cv, overlay: $('psy') });

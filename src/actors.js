@@ -1,5 +1,5 @@
 import { THREE, G, P, RW, SAVE, rand, ri, clamp, lerp, pick, col, sfx, engineSnd, engineOff } from './core.js';
-import { pushOut, nearBuildings, damageBuilding, buildingAtPoint, chunkAt } from './world.js';
+import { pushOut, nearBuildings, damageBuilding, buildingAtPoint, chunkAt, W as W_ } from './world.js';
 
 export const A = { scene: null, wrecks: [], skidT: 0 };
 const GEO = {}, MATS = {}, BM = {};
@@ -114,7 +114,7 @@ function carModel(type, color) {
 export class Vehicle {
   constructor(type, x, z, h, color, ai) {
     const S = VT[type]; this.type = type; this.S = S; this.x = x; this.z = z; this.y = 0; this.vy = 0; this.h = h; this.vx = 0; this.vz = 0; this.hp = S.hp; this.th = 0; this.st = 0; this.hb = 0; this.nit = 0; this.ai = ai || null; this.driver = ai ? 'ai' : null; this.vf = 0; this.vl = 0; this.roll = 0; this.pitch = 0; this.stuck = 0; this.rev = 0; this.dead = false; this.rad = Math.max(S.w * .6, 1.6); this.hgt = 2; this.spin = 0; this.fireT = 0; this.nitE = 100; this.flip = 0; this.air = 0; this.cd = 0; this.sirT = 0;
-    this.u = carModel(type, color || S.col); this.mesh = this.u.g; A.scene.add(this.mesh); G.vehicles.push(this); this.sync()
+    this.u = carModel(type, color || S.col); this.mesh = this.u.g; if (W_.shadows) this.mesh.traverse(o => { if (o.isMesh) o.castShadow = true }); A.scene.add(this.mesh); G.vehicles.push(this); this.sync()
   }
   get speed() { return Math.hypot(this.vx, this.vz) }
   hurt(d, src) { if (this.dead) return; this.hp -= d * (this.S.tank ? .35 : 1); if (src === 'p' && this.type === 'police') G.heat += 3; if (this.hp <= 0) this.die() }
