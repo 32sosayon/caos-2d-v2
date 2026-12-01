@@ -324,6 +324,19 @@ export class Proj {
 const pl = () => G.player;
 
 /* ---------- jefes y mods ---------- */
+function raidTarget(x, z) {
+  let best = { x, z };
+  let distance = 32;
+  nearBuildings(x, z, distance, building => {
+    const d = Math.hypot(building.x - x, building.z - z);
+    if (!building.dead && building.h0 * building.hf > 2 && d < distance) {
+      best = building;
+      distance = d;
+    }
+  });
+  return best;
+}
+
 export class Boss {
   constructor(kind, x, z) {
     this.kind = kind; this.x = x; this.z = z; this.y = 0; this.dead = false; this.t = rand(0, 9); this.cd = 2; this.hf = 0; this.fuse = -1; this.vx = 0; this.vz = 0;
@@ -360,12 +373,12 @@ export class Boss {
     if (this.kind === 'wither') {
       if (d > 28) { this.x += dx / d * 7 * dt; this.z += dz / d * 7 * dt } else if (d < 16) { this.x -= dx / d * 4 * dt; this.z -= dz / d * 4 * dt }
       this.y = 15 + Math.sin(this.t * 1.5) * 2; this.g.rotation.y = Math.atan2(dx, dz); this.heads[1].rotation.y = Math.sin(this.t * 2) * .5; this.heads[2].rotation.y = -Math.sin(this.t * 2) * .5;
-      if (this.cd <= 0) { this.cd = this.hp < this.max / 2 ? .8 : 1.3; const tg = Math.random() < .5 ? { x: pl.x + rand(-8, 8), z: pl.z + rand(-8, 8) } : { x: this.x + (dx / d) * rand(12, 35) + rand(-12, 12), z: this.z + dz / d * rand(12, 35) + rand(-12, 12) }; const T = 1.5; sfx('rocket', clamp(1 - d / 150, 0, 1)); new Proj({ type: 'skull', team: 'foe', x: this.x, y: this.y, z: this.z, vx: (tg.x - this.x) / T, vy: -this.y / T, vz: (tg.z - this.z) / T, life: T + .2, r: 9, pow: 55 }) }
+      if (this.cd <= 0) { this.cd = this.hp < this.max / 2 ? .8 : 1.3; const tg = raidTarget(pl.x + rand(-18, 18), pl.z + rand(-18, 18)); const T = 1.5; sfx('rocket', clamp(1 - d / 150, 0, 1)); new Proj({ type: 'skull', team: 'foe', x: this.x, y: this.y, z: this.z, vx: (tg.x - this.x) / T, vy: -this.y / T, vz: (tg.z - this.z) / T, life: T + .2, r: 9, pow: 55 }) }
     } else {
       this.a += dt * .55; this.cx += (pl.x - this.cx) * dt * .35; this.cz += (pl.z - this.cz) * dt * .35; const R = 55; const pos = (a, i) => ({ x: this.cx + Math.cos(a) * R, z: this.cz + Math.sin(a) * R * .85, y: 28 + 14 * Math.sin(a * 1.3) - 4 }); const hp = pos(this.a); this.x = hp.x; this.z = hp.z; this.y = hp.y;
       this.segs.forEach((s, i) => { const p = pos(this.a - i * .08); s.position.set(p.x - this.x, p.y - this.y, p.z - this.z); if (i > 0) { const q = pos(this.a - (i - 1) * .08); s.lookAt(this.x + q.x - this.x, this.y + q.y - this.y, this.z + q.z - this.z) } });
       const nx = pos(this.a + .1); this.segs[0].lookAt(nx.x, nx.y, nx.z); for (const [w, s] of this.wings) w.rotation.z = s * Math.sin(this.t * 4) * .7;
-      if (this.cd <= 0) { this.cd = 2.4; for (let i = 0; i < 3; i++) { const tx = pl.x + rand(-14, 14), tz = pl.z + rand(-14, 14), T = 1.4; new Proj({ type: 'fireball', color: '#c050ff', team: 'foe', x: this.x, y: this.y, z: this.z, vx: (tx - this.x) / T, vy: -this.y / T, vz: (tz - this.z) / T, life: T + .2, r: 10, pow: 60 }) } sfx('rocket', clamp(1 - d / 150, 0, 1)) }
+      if (this.cd <= 0) { this.cd = 2.4; for (let i = 0; i < 3; i++) { const {x: tx, z: tz} = raidTarget(pl.x + rand(-24, 24), pl.z + rand(-24, 24)), T = 1.4; new Proj({ type: 'fireball', color: '#c050ff', team: 'foe', x: this.x, y: this.y, z: this.z, vx: (tx - this.x) / T, vy: -this.y / T, vz: (tz - this.z) / T, life: T + .2, r: 10, pow: 60 }) } sfx('rocket', clamp(1 - d / 150, 0, 1)) }
     }
     this.sync()
   }
