@@ -41,7 +41,7 @@ G.hooks.magnet = () => FUN.buffs.dmg > 0 || FUN.buffs.frenzy > 0 || perk('magnet
 G.hooks.hitmark = (t, d, x, y, z) => { sfx('tick', .6); const c = $('cross'); c.style.borderColor = '#ff4040'; c.style.transform = 'scale(1.4)'; clearTimeout(c._t); c._t = setTimeout(() => { c.style.borderColor = ''; c.style.transform = '' }, 90); popup(String(Math.round(d)), x, y + 1, z, '#fff') };
 G.hooks.carDown = v => { if (v.arena) arenaKill(); if (v.loot) { FUN.truck = null; for (let i = 0; i < 9; i++) new Pickup(v.x + rand(-6, 6), v.z + rand(-6, 6), ri(150, 350)); new Pickup(v.x + 2, v.z, 0, randPU()); new Pickup(v.x - 2, v.z, 0, 'dmg'); track('truck'); addXP(180); toast('💰 CAMIÓN BLINDADO DESTRUIDO', 2.2); sfx('level') } else if (!v.silent) new Pickup(v.x, v.z, ri(30, 150)) };
 G.hooks.copDown = () => { G.heat += 10 };
-G.hooks.bossDown = b => { const pay = Math.round(b.kind === 'golem' ? 1500 : b.kind === 'segador' ? 2000 : 2500); G.hooks.addMoney(pay, b.nm + ' derrotado +$' + pay); for (let i = 0; i < 8; i++)new Pickup(b.x + rand(-8, 8), b.z + rand(-8, 8), ri(100, 300)); for (let i = 0; i < 3; i++) new Pickup(b.x + rand(-5, 5), b.z + rand(-5, 5), 0, randPU()); toast(b.nm.toUpperCase() + ' DERROTADO', 2.4); SAVE.stats.bosses = (SAVE.stats.bosses || 0) + 1; track('boss'); addXP(b.kind === 'golem' ? 250 : 500); if (FUN.boss === b) FUN.boss = null; save() };
+G.hooks.bossDown = b => { const pay = Math.round(b.kind === 'golem' ? 1500 : b.kind === 'heli' ? 1800 : b.kind === 'segador' ? 2000 : 2500); G.hooks.addMoney(pay, b.nm + ' derrotado +$' + pay); for (let i = 0; i < 8; i++)new Pickup(b.x + rand(-8, 8), b.z + rand(-8, 8), ri(100, 300)); for (let i = 0; i < 3; i++) new Pickup(b.x + rand(-5, 5), b.z + rand(-5, 5), 0, randPU()); toast(b.nm.toUpperCase() + ' DERROTADO', 2.4); SAVE.stats.bosses = (SAVE.stats.bosses || 0) + 1; track('boss'); addXP(b.kind === 'golem' ? 250 : 500); if (FUN.boss === b) FUN.boss = null; save() };
 G.hooks.hurt = d => { const h = $('hurt'); h.style.opacity = Math.min(1, d / 25 + .3); setTimeout(() => h.style.opacity = 0, 200) };
 G.hooks.wasted = () => { svReset(); FUN.combo = 0; FUN.buffs.frenzy = FUN.buffs.dmg = 0; ST.wasted = 3.5; $('wasted').style.display = 'flex'; $('wasted').textContent = 'WASTED'; if (ST.mission) failMission('Has muerto') };
 G.hooks.hostileOn = () => ST.mode === 'maxpain' || G.heat > 35;
@@ -287,7 +287,7 @@ function startTruck() {
   if (FUN.truck) { toast('💰 ¡CAMIÓN BLINDADO! Sigue el punto dorado', 2.4); sfx('alarm') }
 }
 function startBoss() {
-  if (G.bosses.some(b => !b.dead && b.kind !== 'creeper')) return; const L = SAVE.lvl, k = L >= 4 && Math.random() < .3 ? 'segador' : L >= 6 && Math.random() < .5 ? 'dragon' : L >= 3 && Math.random() < .6 ? 'wither' : 'golem', f = CAM.fwd();
+  if (G.bosses.some(b => !b.dead && b.kind !== 'creeper')) return; const L = SAVE.lvl, k = L >= 4 && Math.random() < .3 ? 'segador' : L >= 6 && Math.random() < .5 ? 'dragon' : L >= 3 && Math.random() < .6 ? 'wither' : L >= 2 && Math.random() < .3 ? 'heli' : 'golem', f = CAM.fwd();
   const b = new Boss(k, player.x + f.x * 40, player.z + f.z * 40); FUN.boss = b; sfx('roar'); toast('☠ ¡JEFE: ' + b.nm.toUpperCase() + '!', 2.6)
 }
 function adventure(dt) {
