@@ -46,3 +46,15 @@ APK: Releases o `apk/caos-2d-v2.apk`. Versión clásica 2D: `www/classic.html`.
 ## Compilar
 - Web: `npm run build` (esbuild -> `www/game.js`) y servir `www/`.
 - APK: `.\build-apk.ps1` (JDK 17, Android SDK y keystore propia; la keystore NO está en el repo).
+
+## Jugar en Linux sin compilar
+
+Los paquetes web ya están en esta rama. Usa Python 3 y abre la dirección que imprime el comando (no abras `index.html` directamente con `file://`).
+
+| Modo | Inicio |
+| --- | --- |
+| CAOS 3D | `sh jugar.sh` (requiere WebGL) |
+| Clásico 2D | `sh jugar.sh classic` |
+| Bajo de Mena | `sh jugar.sh bajo` (requiere WebGL) |
+
+Si 8080 está ocupado, usa por ejemplo `PORT=8090 sh jugar.sh bajo`. Detén el servidor con Ctrl+C. No necesitas el APK, Android Studio ni Node.js para jugar con los paquetes incluidos. Solo para reconstruirlos: `npm ci && npm run build && npm run build:bajo`.
